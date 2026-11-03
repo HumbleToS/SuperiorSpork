@@ -102,9 +102,6 @@ async def body(response) -> dict:
     return payload
 
 
-# the door
-
-
 async def test_missing_or_wrong_token_is_a_bare_401(rig: SimpleNamespace) -> None:
     for given in (headers(token=None), headers(token="nope"), {"Authorization": f"Basic {TOKEN}"}):
         response = await rig.client.get(f"{V1}/health", headers=given)
@@ -140,9 +137,6 @@ async def test_app_describes_the_invite(rig: SimpleNamespace) -> None:
     assert f"client_id={BOT_ID}" in data["invite_url"] and "applications.commands" in data["invite_url"]
 
 
-# commands
-
-
 async def test_commands_come_from_the_help_index_without_owner_only(rig: SimpleNamespace) -> None:
     data = (await body(await rig.client.get(f"{V1}/commands", headers=headers(user_id=None))))["data"]
     assert data["prefix"] == "t,"
@@ -162,9 +156,6 @@ async def test_brainrot_defaults(rig: SimpleNamespace) -> None:
     assert "skibidi" in data["default_terms"] and data["max_heat"] == 5
     assert data["tiers"][0] == {"min_offenses": 0, "title": "Raw"} and data["tiers"][-1]["title"] == "Charcoal"
     assert data["limits"]["channels"] == 50 and data["limits"]["term_length"] == {"min": 3, "max": 40}
-
-
-# who may do what
 
 
 async def test_guilds_lists_only_what_the_user_can_manage(rig: SimpleNamespace) -> None:
@@ -204,9 +195,6 @@ async def test_manager_answers_are_cached(rig: SimpleNamespace) -> None:
     assert rig.api._managers.get((GUILD_ID, USER_ID)) is False
 
 
-# furniture
-
-
 async def test_meta_has_channels_roles_and_health(rig: SimpleNamespace) -> None:
     data = (await body(await rig.client.get(f"{V1}/guilds/{GUILD_ID}/meta", headers=headers())))["data"]
     assert data["id"] == str(GUILD_ID) and data["owner_id"] == str(OWNER_ID)
@@ -230,9 +218,6 @@ async def test_member_search_and_lookup(rig: SimpleNamespace) -> None:
     assert data["name"] == "user" and data["bot"] is False
     response = await rig.client.get(f"{url}/{GONE_ID}", headers=headers())
     assert response.status == 404 and (await body(response))["error"]["code"] == "not_found"
-
-
-# config
 
 
 async def test_config_patch_applies_through_the_shared_setters(rig: SimpleNamespace) -> None:
@@ -292,9 +277,6 @@ async def test_enable_is_refused_with_the_readiness_problems(rig: SimpleNamespac
     error = (await body(response))["error"]
     assert error["code"] == "not_ready" and any("below my top role" in problem for problem in error["problems"])
     assert rig.store.config.enabled is False
-
-
-# lists
 
 
 async def test_channels_put_diffs_against_the_current_list(rig: SimpleNamespace) -> None:
@@ -366,9 +348,6 @@ async def test_exemptions_put(rig: SimpleNamespace) -> None:
     assert response.status == 404 and payload["error"]["field"] == "user_id"
     assert [r["id"] for r in payload["data"]["roles"]] == [str(EXEMPT_ROLE_ID)]  # the removals before it stuck
     assert payload["data"]["users"] == []
-
-
-# people
 
 
 async def test_offenders_summary_pardon_and_actions(rig: SimpleNamespace) -> None:

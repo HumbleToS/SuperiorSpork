@@ -19,13 +19,12 @@ if TYPE_CHECKING:
 FONT_DIR = Path(__file__).resolve().parents[2] / "assets" / "fonts"
 SCALE = 2  # the image ships at twice its logical size, so it stays sharp on phones
 SUPERSAMPLE = 2  # drawn larger still, then downsampled, because Pillow's lines are not antialiased
-WIDTH, HEIGHT = 900, 640  # logical
+WIDTH, HEIGHT = 900, 640
 PADDING = 20
 GAP = 16
 TOP_LIMIT = 8
 RGB = tuple[int, int, int]
 
-# a solid dark card, legible on both discord themes
 BACKGROUND: RGB = (30, 31, 34)
 PANEL: RGB = (43, 45, 49)
 GRID: RGB = (63, 65, 71)
@@ -79,9 +78,6 @@ Panel = DailyPanel | HoursPanel | BarsPanel
 class Chart:
     panels: tuple[Panel, Panel, Panel, Panel]
     accent: RGB
-
-
-# pure helpers
 
 
 def nice_ceiling(value: int) -> int:
@@ -181,9 +177,6 @@ def member_chart(activity: MemberActivity, channel_names: Mapping[int, str], acc
         ),
         accent,
     )
-
-
-# drawing
 
 
 class _Canvas:

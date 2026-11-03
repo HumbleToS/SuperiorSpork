@@ -66,9 +66,6 @@ class ApiError(Exception):
         return web.json_response(body, status=self.status)
 
 
-# the envelope
-
-
 def ok(data: Any, status: int = 200) -> web.Response:
     return web.json_response({"ok": True, "data": data}, status=status)
 
@@ -76,9 +73,6 @@ def ok(data: Any, status: int = 200) -> web.Response:
 def paged(data: list[Any], page: int, per_page: int, total: int) -> web.Response:
     meta = {"page": page, "per_page": per_page, "total": total, "pages": max(1, math.ceil(total / per_page))}
     return web.json_response({"ok": True, "data": data, "page": meta})
-
-
-# reading requests
 
 
 def snowflake(value: object, field: str) -> int:
@@ -150,9 +144,6 @@ async def json_body(request: web.Request) -> dict[str, Any]:
     if not isinstance(body, dict):
         raise ApiError(400, "bad_request", "The request body must be a JSON object.")
     return body
-
-
-# writing responses
 
 
 def iso(when: datetime.datetime | None) -> str | None:

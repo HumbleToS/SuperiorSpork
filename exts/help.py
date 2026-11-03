@@ -117,8 +117,6 @@ class HelpView(SporkLayout):
         self.message: discord.Message | None = None
         self.render()
 
-    # state
-
     def show_landing(self) -> None:
         self.category = None
         self.entry = None
@@ -154,8 +152,6 @@ class HelpView(SporkLayout):
             else:
                 self.landing_page += step
                 self.render()
-
-    # rendering
 
     def render(self) -> None:
         if self.entry is not None:
@@ -220,8 +216,6 @@ class HelpView(SporkLayout):
             ui.ActionRow(NavButton("Back", "back"), NavButton("All commands", "home")),
         ]
 
-    # ownership and expiry
-
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id == self.invoker_id:
             return True
@@ -267,7 +261,6 @@ class SporkHelp(commands.HelpCommand):
         await self.deliver(view)
 
     async def send_group_help(self, group: commands.Group[Any, ..., Any], /) -> None:
-        # a group reads like a category holding just its own subcommands
         view = await self.help_cog.view_for(self.context)
         head = f"{group.qualified_name} "
         entries = tuple(entry for entry in view.index.entries if entry.name.startswith(head))
@@ -297,14 +290,14 @@ class SporkHelp(commands.HelpCommand):
     async def deliver(self, view: HelpView) -> None:
         ctx = self.context
         if ctx.guild is None:
-            view.message = await ctx.send(view=view)  # a DM is already private
+            view.message = await ctx.send(view=view)
             return
         mode = self.help_cog.prefix_mode()
         if mode == "dm":
             try:
                 view.message = await ctx.author.send(view=view)
             except discord.Forbidden:
-                mode = "temp"  # their DMs are closed; the next best thing is a post that cleans itself up
+                mode = "temp"
             else:
                 note_seconds = self.help_cog.seconds("HELP_DM_NOTE_SECONDS", DEFAULT_DM_NOTE_SECONDS)
                 await ctx.send("Sent to your DMs!", delete_after=note_seconds)
@@ -372,8 +365,6 @@ class Help(commands.Cog, description="This menu, and how to find any command"):
     def ids_for(self, guild_id: int | None) -> dict[str, int]:
         # a guild copy of the tree (sync *) wins over the global ids inside that guild
         return {**self._ids, **self._guild_ids.get(guild_id or 0, {})}
-
-    # the shared path: every entry point ends up here with a context and leaves with a view
 
     async def index_for(self, ctx: commands.Context[Any]) -> HelpIndex:
         prefix = config.PREFIX

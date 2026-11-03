@@ -255,7 +255,7 @@ class ServerView(DevView):
         self.full_members = cog.bot.intents.members and guild.chunked
         self.section: Section = "overview"
         self.role_counts: dict[int, int] | None = None
-        self._pages: dict[Section, list[list[Block]]] = {}  # built on first visit; the view lives three minutes
+        self._pages: dict[Section, list[list[Block]]] = {}
         self._tally = tally_members(guild, presences=self.presences)
         self.render()
 
@@ -396,8 +396,6 @@ class Developer(commands.Cog, description="Owner tools"):
         self._profiles = TTLCache(ttl=PROFILE_TTL)
         self._lifetimes = TTLCache(ttl=LIFETIME_TTL)
 
-    # every app command in this cog, every component, and every autocomplete answers to the same allowlist
-
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         return is_dev_owner(interaction.user.id)
 
@@ -466,8 +464,6 @@ class Developer(commands.Cog, description="Owner tools"):
             await interaction.response.send_message(view=view, files=files, ephemeral=True, allowed_mentions=mentions)
         view.interaction = interaction
 
-    # insights: the stats service gives plain data, the chart module draws it off the loop, and the bytes are cached
-
     def stats(self) -> Stats | None:
         # sibling cogs are looked up by name: load_extension gives each module a fresh class identity
         cog = self.bot.get_cog("Stats")
@@ -516,8 +512,6 @@ class Developer(commands.Cog, description="Owner tools"):
             names[channel_id] = f"#{channel.name}" if channel is not None else f"deleted …{str(channel_id)[-4:]}"
         return names
 
-    # lifetime counts: discord's search index, one request, read for its total only
-
     async def lifetime(self, guild: discord.Guild, user_id: int) -> SearchTotal | str:
         """A member's lifetime message count from the search index, or the reason there is none to show."""
         key = (guild.id, user_id)
@@ -543,8 +537,6 @@ class Developer(commands.Cog, description="Owner tools"):
         if tracking_since is None:
             return "No activity counts yet"
         return f"Tracking since {ts(tracking_since):D}"
-
-    # sharing: a static copy, posted publicly on purpose, after a confirm when it isn't the server's own card
 
     async def share(self, interaction: discord.Interaction, view: DevView) -> None:
         if not view.needs_confirm(interaction):
@@ -574,10 +566,9 @@ class Developer(commands.Cog, description="Owner tools"):
         if callback.is_ephemeral:
             await respond(
                 interaction,
-                "Discord made that ephemeral — Use External Apps is off for user-installed apps here, so nobody else saw it.",
+                "Discord made that ephemeral — Use External Apps is off for user-installed apps here,"
+                " so nobody else saw it.",
             )
-
-    # commands
 
     @dev_server.command(name="view")
     @dev_only()
@@ -642,7 +633,8 @@ class Developer(commands.Cog, description="Owner tools"):
         sections = [
             f"### Members\n{members}",
             f"### Boosts\n**Level:** `{target.premium_tier}` · **Boosts:** `{target.premium_subscription_count or 0:,}`",
-            f"### Channels & roles\n`{len(target.channels) - len(target.categories):,}` channels · `{len(target.roles):,}` roles",
+            f"### Channels & roles\n`{len(target.channels) - len(target.categories):,}` channels"
+            f" · `{len(target.roles):,}` roles",
             f"### Last {RANGE_DAYS[days]} days\n{activity_lines}",
             f"### Dates\n{dates}",
         ]
@@ -742,7 +734,10 @@ class Developer(commands.Cog, description="Owner tools"):
             membership = "Not a member right now"
         rank = activity.rank
         if rank is not None:
-            membership += f"\n**Message rank:** top {rank.top_percent:.0f}% (#{rank.rank:,} of {rank.ranked:,}, `{rank.messages:,}` messages)"
+            membership += (
+                f"\n**Message rank:** top {rank.top_percent:.0f}% (#{rank.rank:,} of {rank.ranked:,},"
+                f" `{rank.messages:,}` messages)"
+            )
         else:
             membership += f"\n**Message rank:** no messages in the last {RANGE_DAYS[days]} days"
         lifetime = lifetime_section(await self.lifetime(target, user.id))
@@ -757,7 +752,10 @@ class Developer(commands.Cog, description="Owner tools"):
             self,
             header=header,
             sections=sections,
-            footer=f"{days} • {self.tracking_line(target, activity.tracking_since)} • User ID: {user.id} • Guild ID: {target.id}",
+            footer=(
+                f"{days} • {self.tracking_line(target, activity.tracking_since)} • User ID: {user.id}"
+                f" • Guild ID: {target.id}"
+            ),
             png=png,
             gallery=graphics_gallery(fetched.banner if fetched is not None else None),
             invoker_id=interaction.user.id,

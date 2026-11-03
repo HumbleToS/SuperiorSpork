@@ -107,7 +107,7 @@ class General(commands.Cog, description="Server, user, and bot info"):
 
     @commands.command(aliases=("cu", "pb"))
     @commands.guild_only()
-    @commands.cooldown(1, 5.0, commands.BucketType.user)  # 1 per 5 seconds per user
+    @commands.cooldown(1, 5.0, commands.BucketType.user)
     async def cleanup(self, ctx: GuildContext, amount: int = 100) -> None:
         """Purges messages from and relating to the bot.
 
@@ -364,17 +364,19 @@ class General(commands.Cog, description="Server, user, and bot info"):
                 items.append(
                     ui.TextDisplay(
                         f"### Invite Channel"
-                        f"\n[#{invite.channel}](https://discord.com/channels/{invite.guild.id}/{invite.channel.id}) `({invite.channel.id})`"
+                        f"\n[#{invite.channel}](https://discord.com/channels/{invite.guild.id}/{invite.channel.id})"
+                        f" `({invite.channel.id})`"
                         f"\n╰ Created on {ts(invite.channel.created_at):F}"
                     )
                 )
 
+            boost_count = invite.guild.premium_subscription_count
             items.append(
                 ui.TextDisplay(
                     f"### Member Counts"
                     f"\nUsers Online: `{invite.approximate_presence_count:,}`"
                     f"\nMember Count: `{invite.approximate_member_count:,}`"
-                    f"\nBooster Count: `{f'{invite.guild.premium_subscription_count:,}' if invite.guild.premium_subscription_count != 0 else ':('}`"
+                    f"\nBooster Count: `{f'{boost_count:,}' if boost_count != 0 else ':('}`"
                 )
             )
 

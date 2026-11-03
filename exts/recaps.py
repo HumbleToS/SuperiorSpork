@@ -227,7 +227,6 @@ class Recaps(commands.Cog, description="Session recaps and the journal"):
 
     @commands.Cog.listener()
     async def on_guild_remove(self, guild: discord.Guild) -> None:
-        # leaving a guild purges everything it ever stored, active session included
         voice_cog = self.bot.get_cog("Voice")
         active = getattr(voice_cog, "active", {}).pop(guild.id, None)
         if active is not None:

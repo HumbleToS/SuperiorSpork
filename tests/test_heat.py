@@ -48,9 +48,6 @@ def offend(engine: HeatEngine, state: HeatState, times: int = 1, hits: int = 1) 
     return state, outcomes
 
 
-# heat and decay
-
-
 def test_one_message_adds_one_heat_regardless_of_distinct_terms(engine: HeatEngine) -> None:
     state, (outcome,) = offend(engine, HeatState(), hits=3)
     assert outcome.kind == "heat" and outcome.heat_added == 1 and outcome.heat == 1
@@ -87,9 +84,6 @@ def test_decay_is_applied_before_an_offense_is_added(engine: HeatEngine, clock: 
     state, (outcome,) = offend(engine, state)
     assert outcome.kind == "heat" and outcome.heat == 3  # 4 - 2 + 1, not a mute
     assert state.heat_updated_at == clock.now
-
-
-# spam windows
 
 
 def test_window_caps_at_three_and_only_the_third_message_is_spam(engine: HeatEngine, clock: FakeClock) -> None:
@@ -139,9 +133,6 @@ def test_sustained_spam_reaches_a_mute_in_about_a_minute(engine: HeatEngine, clo
         clock.advance(5)
     assert "mute" in kinds
     assert kinds.index("mute") == 7  # 3 heat in window one, the mute lands on the second message of window two
-
-
-# mutes and repeat offenders
 
 
 def test_reaching_five_mutes_resets_heat_and_flags_repeat(engine: HeatEngine, clock: FakeClock) -> None:
@@ -208,9 +199,6 @@ def test_empty_ladder_falls_back_to_the_default(engine: HeatEngine, clock: FakeC
     assert outcome.timeout_seconds == 30 * 60
 
 
-# pardons
-
-
 def test_full_pardon_clears_everything_but_the_lifetime_count(engine: HeatEngine, clock: FakeClock) -> None:
     state, _ = offend(engine, HeatState(heat=4, heat_updated_at=clock.now))
     state, _ = offend(engine, state)
@@ -224,9 +212,6 @@ def test_partial_pardon_only_removes_heat(engine: HeatEngine, clock: FakeClock) 
     pardoned = engine.pardon(state, amount=2)
     assert pardoned.heat == 1 and pardoned.repeat_until == state.repeat_until
     assert engine.pardon(state, amount=10).heat == 0
-
-
-# detection
 
 
 @pytest.fixture

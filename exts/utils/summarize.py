@@ -37,7 +37,6 @@ class _ChunkedSummarizer:
 
     async def summarize(self, transcript: str) -> tuple[str, str]:
         if len(transcript) > CHUNK_CHARS:
-            # hierarchical: summarize chunks, then recap the summaries
             parts = [transcript[i : i + CHUNK_CHARS] for i in range(0, len(transcript), CHUNK_CHARS)]
             partials = [await self._call(CHUNK_PROMPT, part, max_tokens=600) for part in parts]
             transcript = "\n\n".join(partials)

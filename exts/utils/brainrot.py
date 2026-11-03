@@ -162,8 +162,6 @@ class BrainrotStore:
         self.pool = pool
         self._configs: dict[int, BrainrotConfig] = {}
 
-    # per-guild config, cached and invalidated on write
-
     async def get_config(self, guild_id: int) -> BrainrotConfig:
         cached = self._configs.get(guild_id)
         if cached is not None:
@@ -191,8 +189,6 @@ class BrainrotStore:
         self.invalidate(guild_id)
         return await self.get_config(guild_id)
 
-    # per-user heat state
-
     async def get_state(self, guild_id: int, user_id: int) -> HeatState:
         row = await self.pool.fetchrow(
             "SELECT heat, heat_updated_at, window_started_at, window_count, lifetime_offenses, repeat_until,"
@@ -218,8 +214,6 @@ class BrainrotStore:
             state.repeat_until,
             state.escalation_level,
         )
-
-    # mutes the bot applied, so it can undo exactly those and nothing else
 
     async def set_mute(self, guild_id: int, user_id: int, expires_at: datetime.datetime, role_id: int | None) -> None:
         await self.pool.execute(
@@ -262,8 +256,6 @@ class BrainrotStore:
             _now(),
         )
 
-    # leaderboard and housekeeping
-
     async def leaderboard(self, guild_id: int, limit: int = 10) -> list[asyncpg.Record]:
         return await self.pool.fetch(
             "SELECT user_id, lifetime_offenses FROM brainrot_users WHERE guild_id = $1 AND lifetime_offenses > 0"
@@ -298,8 +290,6 @@ class BrainrotStore:
             await conn.execute("DELETE FROM brainrot_guilds WHERE guild_id = $1", guild_id)
         self.invalidate(guild_id)
 
-    # dashboard reads: every user with any history, ordered and counted in SQL
-
     async def offenders(
         self, guild_id: int, *, page: int, per_page: int, sort: OffenderSort = "heat"
     ) -> tuple[list[asyncpg.Record], int]:
@@ -332,8 +322,6 @@ class BrainrotStore:
             guild_id,
             _now(),
         )
-
-    # the action log: what happened, to whom, by whom; never what was said
 
     async def log_action(
         self,

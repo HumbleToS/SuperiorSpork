@@ -113,8 +113,6 @@ class FakeStore:
     async def purge_guild(self, guild_id: int) -> None:
         self.purged.append(guild_id)
 
-    # the action log and the dashboard reads, in memory
-
     async def log_action(self, guild_id: int, action: str, source: str, **fields) -> None:
         row = {
             "id": len(self.logged) + 1,
@@ -331,7 +329,7 @@ async def rig(config: BrainrotConfig, monkeypatch: pytest.MonkeyPatch) -> Simple
 
     bot.pool = None  # the cog only hands the pool to the store, which we replace
     cog = Brainrot(bot)
-    cog.store = FakeStore(config)  # type: ignore[assignment] — the in-memory stand-in for this harness
+    cog.store = FakeStore(config)  # type: ignore[assignment]
     await bot.add_cog(cog)
     for command in bot.walk_commands():
         if command._buckets.valid:
@@ -568,9 +566,6 @@ async def test_rejoining_restores_a_pending_role_mute(rig: SimpleNamespace) -> N
 async def test_leaving_a_guild_purges_it(rig: SimpleNamespace) -> None:
     await rig.cog.on_guild_remove(rig.guild)
     assert rig.store.purged == [GUILD_ID]
-
-
-# commands, driven through the prefix path (the slash path runs the same callbacks)
 
 
 def last_card(rig: SimpleNamespace, index: int = -1) -> str:
@@ -833,9 +828,6 @@ def test_tier_titles() -> None:
     assert tier_title(5) == "Medium"
     assert tier_title(99) == "Burnt"
     assert tier_title(1000) == "Charcoal"
-
-
-# hardening: things discord does mid-session
 
 
 def forbidden() -> discord.Forbidden:

@@ -9,7 +9,7 @@ from discord.ext import commands
 from test_brainrot_cog import BASE, BOT_ID, MOD_ID, OWNER_ID, USER_ID, guild_payload, user
 
 import config
-from exts.help import Help, HelpView
+from exts.help import Help, HelpView, SporkHelp
 from exts.utils.help import (
     DETAIL_LINES,
     LANDING_LINES,
@@ -55,9 +55,6 @@ def index(*categories: tuple[str, int]) -> HelpIndex:
             for name, count in categories
         )
     )
-
-
-# pure helpers
 
 
 def test_truncate_cuts_on_a_word_boundary_with_an_ellipsis() -> None:
@@ -153,9 +150,6 @@ def test_mention_falls_back_to_plain_text_without_an_id() -> None:
     assert prefix_only.mention == "t,cleanup" and prefix_only.shown_name == "t,cleanup"
     spaced = entry("jsk dis", slash=False, usage="spk jsk dis <argument>", prefix="spk ")
     assert spaced.shown_name == "spk jsk dis"  # a prefix with a space in it must not be split apart
-
-
-# the real cogs, offline
 
 
 @pytest.fixture
@@ -364,8 +358,6 @@ async def test_views_respect_the_size_rules(rig: SimpleNamespace) -> None:
 async def test_dashboard_line_only_for_manage_guild_and_only_when_configured(
     rig: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import config
-
     monkeypatch.setattr(config, "DASHBOARD_URL", "https://spork.umbleh.dev", raising=False)
     monkeypatch.setattr(config, "SUPPORT_URL", "", raising=False)
     owner_view = await rig.cog.view_for(await rig.context(OWNER_ID))
@@ -410,9 +402,6 @@ async def test_timeout_disables_every_component(rig: SimpleNamespace) -> None:
     assert controls and all(item.disabled for item in controls) and edits == [view]
 
 
-# prefix help: the HelpCommand subclass, delivered privately as far as discord allows
-
-
 def dm_sends(rig: SimpleNamespace) -> list[dict]:
     return [s for s in rig.calls.sent if isinstance(s["to"], discord.Member | discord.User)]
 
@@ -422,8 +411,6 @@ def channel_sends(rig: SimpleNamespace) -> list[dict]:
 
 
 async def test_stock_help_is_replaced_and_restored(rig: SimpleNamespace) -> None:
-    from exts.help import SporkHelp
-
     assert isinstance(rig.bot.help_command, SporkHelp)
     assert rig.bot.get_command("help").hidden is True and rig.bot.get_command("help").cog is rig.cog
     await rig.bot.remove_cog("Help")

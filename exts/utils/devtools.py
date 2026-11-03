@@ -102,9 +102,6 @@ def dev_only() -> Callable[[Any], Any]:
     return app_commands.check(predicate)
 
 
-# the audit log
-
-
 @dataclass(frozen=True)
 class AuditEntry:
     id: int
@@ -175,9 +172,6 @@ class AuditStore:
         )
 
 
-# lifetime message counts: discord's search index, asked for totals only
-
-
 def lifetime_section(counts: SearchTotal | str) -> str:
     """The card section: the total, or the reason there is none to show."""
     if isinstance(counts, str):
@@ -186,9 +180,6 @@ def lifetime_section(counts: SearchTotal | str) -> str:
     if counts.indexing:
         text += "\n-# discord is still indexing this server's history"
     return text
-
-
-# the storage card: table sizes from the catalog, and the stats footprint per server
 
 
 @dataclass(frozen=True)
@@ -250,9 +241,6 @@ def storage_sections(
     if footprint.servers > len(footprint.guilds):
         counts.append(f"+{footprint.servers - len(footprint.guilds)} more servers")
     return ["\n".join(lines), "\n".join(counts)]
-
-
-# the mini server viewer: pure builders that turn a guild into blocks, and a paginator that never cuts a line
 
 
 @dataclass(frozen=True)

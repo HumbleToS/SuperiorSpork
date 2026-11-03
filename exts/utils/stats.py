@@ -152,9 +152,6 @@ class Counters:
         )
 
 
-# plain typed results, so charts and a future dashboard read the same shapes
-
-
 @dataclass(frozen=True)
 class DaySpan:
     start: datetime.date
@@ -241,9 +238,6 @@ class MemberActivity:
     @property
     def total_messages(self) -> int:
         return sum(point.count for point in self.messages)
-
-
-# pure helpers
 
 
 @dataclass(frozen=True)
@@ -341,8 +335,6 @@ class StatsStore:
 
     def __init__(self, pool: asyncpg.Pool) -> None:
         self.pool = pool
-
-    # writes
 
     async def flush(self, batch: Batch, at: datetime.datetime) -> None:
         if not batch.rows:
@@ -461,8 +453,6 @@ class StatsStore:
                 deleted += int(status.rsplit(" ", 1)[-1])
         return deleted
 
-    # lifetime totals behind whois ranks: one search baseline per member, refreshed rarely, counted on top of
-
     async def message_total(self, guild_id: int, user_id: int) -> MessageTotal | None:
         row = await self.pool.fetchrow(
             f"SELECT total, counted, searched_at FROM {_TOTALS_TABLE} WHERE guild_id = $1 AND user_id = $2",
@@ -491,8 +481,6 @@ class StatsStore:
         )
         return int(total)
 
-    # what is stored, and for whom
-
     async def footprint(self, limit: int = TOP_LIMIT) -> Footprint:
         """Rows per server across every daily table, with how many people each covers, largest first."""
         per_table = " UNION ALL ".join(
@@ -515,8 +503,6 @@ class StatsStore:
             people=int(people),
             oldest_day=oldest,
         )
-
-    # server queries
 
     async def messages_per_day(self, guild_id: int, span: DaySpan) -> tuple[DayCount, ...]:
         rows = await self.pool.fetch(
@@ -580,8 +566,6 @@ class StatsStore:
             hours=await self.messages_by_hour(guild_id, span),
             top_channels=await self.top_channels(guild_id, span),
         )
-
-    # member queries, always for one server at a time
 
     async def member_messages_per_day(self, guild_id: int, user_id: int, span: DaySpan) -> tuple[DayCount, ...]:
         rows = await self.pool.fetch(
