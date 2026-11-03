@@ -1,3 +1,4 @@
+import math
 from typing import SupportsAbs
 
 
@@ -12,3 +13,9 @@ class plural:
         if abs(v) != 1:
             return f"{v:,} {plural}"
         return f"{v:,} {singular}"
+
+
+def meter(value: float, limit: float, width: int = 5) -> str:
+    # a short text bar of how much of `limit` the value fills; anything above zero lights at least one block
+    filled = min(width, math.ceil(width * value / limit)) if value > 0 and limit > 0 else 0
+    return "▰" * filled + "▱" * (width - filled)

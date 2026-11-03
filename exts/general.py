@@ -1,16 +1,20 @@
 from __future__ import annotations
 
 import datetime
+import importlib.metadata
 import logging
+import math
 import os
+import platform
 import re
 import time
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import discord
 import psutil
 from discord import app_commands, ui
 from discord.ext import commands
+from discord.ext.commands.hybrid import HybridAppCommand
 
 import config
 from config import PREFIX
@@ -22,8 +26,8 @@ from .utils.emojis import Status
 from .utils.guilds import GuildGraphics
 from .utils.layouts import SporkLayout, graphics_gallery
 from .utils.stats import rank_for
-from .utils.time import how_old, ts
-from .utils.wording import plural
+from .utils.time import how_long, how_old, ts
+from .utils.wording import meter, plural
 
 if TYPE_CHECKING:
     from discord.ext.commands import Context
@@ -34,6 +38,27 @@ if TYPE_CHECKING:
     from .utils.context import GuildContext
 
 _logger = logging.getLogger(__name__)
+
+ABOUT_TIMEOUT = 300.0  # the refresh button goes dark five minutes after the card is sent
+REFRESH_COOLDOWN = 60.0  # per user, across every about card
+DEGRADED_MS = 300  # websocket or api round-trip above this, or cpu above the percent, reads as degraded
+DEGRADED_CPU = 80.0
+UNHEALTHY_MS = 1000
+UNHEALTHY_CPU = 95.0
+METER_MS = 500  # a full latency bar
+STATUS_PAGE = "Status"  # the page the card opens on
+
+DEPENDENCIES: tuple[tuple[str, str], ...] = (
+    ("discord.py", "gateway, app commands, Components V2"),
+    ("asyncpg", "Postgres driver, one pool for the process"),
+    ("aiohttp", "one shared session, plus the internal API server"),
+    ("discord-ext-voice-recv", "voice receive for recordings"),
+    ("PyNaCl", "voice encryption"),
+    ("faster-whisper", "local transcription on CTranslate2"),
+    ("Pillow", "activity charts"),
+    ("psutil", "the host numbers on this card"),
+    ("jishaku", "owner debugging"),
+)
 
 # profile badges by public flag, in the order the Discord profile shows them;
 # internal flags (spammer, team_user) stay out
@@ -61,12 +86,148 @@ def badges(flags: discord.PublicUserFlags) -> list[str]:
     return [name for flag, name in BADGES.items() if getattr(flags, flag)]
 
 
+def dependency_lines() -> str:
+    lines = []
+    for name, purpose in DEPENDENCIES:
+        try:
+            installed = f"`{importlib.metadata.version(name).partition('+')[0]}`"  # no git local segment
+        except importlib.metadata.PackageNotFoundError:
+            installed = "`missing`"
+        lines.append(f"**{name}** {installed} — {purpose}")
+    return "\n".join(lines)
+
+
+def registered_commands(bot: commands.Bot) -> int:
+    """How many commands are listable, counted the way help lists them: leaves only, nothing hidden."""
+    prefix = sum(
+        1
+        for command in bot.walk_commands()
+        if not (command.hidden or any(parent.hidden for parent in command.parents))
+        and not (isinstance(command, commands.Group) and command.commands)
+    )
+    slash_only = sum(
+        1
+        for command in bot.tree.walk_commands()
+        if isinstance(command, app_commands.Command)
+        and not isinstance(command, HybridAppCommand)
+        and not (command.root_parent or command).extras.get("hidden")
+    )
+    return prefix + slash_only
+
+
+class AboutReading:
+    """One look at the bot: the header line, the colour its health earns, and every page's text."""
+
+    def __init__(self, header: str, footer: str, colour: discord.Colour, pages: dict[str, list[str]]) -> None:
+        self.header = header
+        self.footer = footer
+        self.colour = colour
+        self.pages = pages
+
+
+class PageButton(ui.Button["AboutView"]):
+    def __init__(self, page: str, *, current: bool) -> None:
+        style = discord.ButtonStyle.primary if current else discord.ButtonStyle.secondary
+        super().__init__(label=page, style=style, disabled=current)
+        self.page = page
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        view = self.view
+        if view is not None:
+            view.page = self.page
+            view.render()
+            await interaction.response.edit_message(view=view)
+
+
+class RefreshButton(ui.Button["AboutView"]):
+    def __init__(self) -> None:
+        super().__init__(label="Refresh", style=discord.ButtonStyle.secondary)
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        view = self.view
+        if view is None:
+            return
+        retry_after = view.cog.refresh_cooldown.update_rate_limit(interaction)
+        if retry_after:
+            await interaction.response.send_message(
+                f"Give it `{math.ceil(retry_after)}s` before refreshing again.", ephemeral=True
+            )
+            return
+        await interaction.response.defer()
+        await view.refresh()
+        await interaction.edit_original_response(view=view)
+
+
+class AboutView(SporkLayout):
+    """The about card: a page per section, anyone can flip or refresh it, and it goes dark after five minutes."""
+
+    def __init__(self, cog: General, channel: discord.abc.Messageable, reading: AboutReading) -> None:
+        super().__init__(timeout=ABOUT_TIMEOUT)
+        self.cog = cog
+        self.channel = channel
+        self.reading = reading
+        self.page = STATUS_PAGE
+        self.expires_at = time.monotonic() + ABOUT_TIMEOUT
+        self.message: discord.Message | None = None
+        self.render()
+
+    def render(self) -> None:
+        reading = self.reading
+        self.accent_colour = reading.colour
+        items: list[ui.Item[Any]] = [
+            ui.Section(reading.header, accessory=ui.Thumbnail(self.cog.bot.user.display_avatar.url)),
+            ui.Separator(spacing=discord.SeparatorSpacing.large),
+            *(ui.TextDisplay(text) for text in reading.pages[self.page]),
+            ui.Separator(),
+            ui.TextDisplay(reading.footer),
+            ui.ActionRow(*(PageButton(page, current=page == self.page) for page in reading.pages)),
+            ui.ActionRow(RefreshButton()),
+        ]
+        self.replace(*items)
+
+    async def refresh(self) -> None:
+        self.reading = await self.cog.about_reading(self.channel)
+        self.render()
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        # a press normally restarts the view's clock; keep the five minutes counting from the first send
+        self.timeout = max(self.expires_at - time.monotonic(), 0.1)
+        return True
+
+    async def on_timeout(self) -> None:
+        for item in self.walk_children():
+            if isinstance(item, ui.Button):
+                item.disabled = True
+        try:
+            if self.message is not None:
+                await self.message.edit(view=self)
+        except discord.HTTPException:
+            pass  # the message is gone; nothing left to disable
+
+
 class General(commands.Cog, description="Server, user, and bot info"):
     def __init__(self, bot: Spork) -> None:
         self.bot = bot
         self._current_process = psutil.Process(os.getpid())
         self._current_process.cpu_percent()  # the first reading is always 0.0, prime it
+        psutil.cpu_percent()  # same for the host-wide reading
         self._profile_cache = TTLCache(ttl=900)  # banners/accents barely change; 15 minutes spares the API
+        self.commands_run = 0
+        self.refresh_cooldown: commands.CooldownMapping[discord.Interaction] = commands.CooldownMapping.from_cooldown(
+            1, REFRESH_COOLDOWN, lambda interaction: interaction.user.id
+        )
+
+    @commands.Cog.listener(name="on_command_completion")
+    async def count_command(self, ctx: Context) -> None:
+        self.commands_run += 1
+
+    @commands.Cog.listener(name="on_app_command_completion")
+    async def count_app_command(
+        self, interaction: discord.Interaction, command: app_commands.Command[Any, ..., Any] | app_commands.ContextMenu
+    ) -> None:
+        # hybrids already arrived through on_command_completion
+        if not isinstance(command, HybridAppCommand):
+            self.commands_run += 1
 
     @commands.Cog.listener(name="on_message")
     async def mention_responder(self, message: discord.Message) -> discord.Message | None:
@@ -454,37 +615,38 @@ class General(commands.Cog, description="Server, user, and bot info"):
         _logger.info(f"Report filed by {ctx.author.id}")
         await ctx.send("Thanks — your report is with the owner.", ephemeral=True)
 
-    @commands.hybrid_command()
-    @commands.cooldown(1, 5.0, commands.BucketType.user)
-    async def about(self, ctx: Context) -> None:
-        """Shows info about the bot"""
-        before_check = time.perf_counter()
-        await ctx.channel.typing()
-        after_check = time.perf_counter()
-        api_latency = (after_check - before_check) * 1000
-        seconds_running = (discord.utils.utcnow() - self.bot.start_time).total_seconds()
-        items: list[ui.Item] = [
-            ui.Section(
-                f"# Statistics\nRunning since {ts(self.bot.start_time):F}",
-                accessory=ui.Thumbnail(self.bot.user.display_avatar.url),
-            ),
-            ui.Separator(spacing=discord.SeparatorSpacing.large),
-            ui.TextDisplay(
-                f"### Bot Information"
-                f"\nTotal Guilds: `{len(self.bot.guilds):,}`"
-                f"\nTotal Users: `{len(self.bot.users):,}`"
-                f"\nTotal Seconds Running: `{int(seconds_running):,}s`"
-            ),
-            ui.TextDisplay(
-                f"### Host Information"
-                f"\nCPU Usage: `{self._current_process.cpu_percent()}%`"
-                f"\nRAM Usage: `{self._current_process.memory_percent():.2f}%`"
-                f"\nRunning on `{self._current_process.num_threads()}` threads"
-            ),
-            ui.TextDisplay(
-                f"### Latencies\nLatency: `{round(self.bot.latency * 1000):,}ms`\nAPI Latency: `{int(api_latency):,}ms`"
-            ),
-        ]
+    async def api_latency(self, channel: discord.abc.Messageable) -> float:
+        before = time.perf_counter()
+        await channel.typing()
+        return (time.perf_counter() - before) * 1000
+
+    def health(self, api_latency: float, websocket_latency: float, cpu: float) -> tuple[str, discord.Colour]:
+        slowest = max(api_latency, websocket_latency)
+        if not math.isfinite(websocket_latency) or slowest > UNHEALTHY_MS or cpu > UNHEALTHY_CPU:
+            return f"{Status.dnd.value} Unhealthy", discord.Colour.red()
+        if slowest > DEGRADED_MS or cpu > DEGRADED_CPU:
+            return f"{Status.idle.value} Degraded", discord.Colour.yellow()
+        return f"{Status.online.value} Healthy", discord.Colour.green()
+
+    async def postgres_version(self) -> str:
+        # the server's own number, from a pooled connection's handshake; no query
+        async with self.bot.pool.acquire() as connection:
+            major, minor, micro, *_ = connection.get_server_version()
+        return f"{major}.{minor}" if major >= 10 else f"{major}.{minor}.{micro}"
+
+    async def about_reading(self, channel: discord.abc.Messageable) -> AboutReading:
+        api_latency = await self.api_latency(channel)
+        postgres = await self.postgres_version()
+        started = self.bot.start_time
+        websocket_latency = self.bot.latency * 1000
+        cpu = psutil.cpu_percent()
+        memory = psutil.virtual_memory()
+        resident = self._current_process.memory_info().rss
+        status, colour = self.health(api_latency, websocket_latency, cpu)
+        websocket = f"`{websocket_latency:,.0f}ms`" if math.isfinite(websocket_latency) else "`n/a`"
+        shards = f"\n**Shards:** `{self.bot.shard_count:,}`" if self.bot.shard_count else ""
+        recap_model = getattr(config, "RECAP_MODEL", "claude-haiku-4-5-20251001")
+        whisper_model = getattr(config, "WHISPER_MODEL", "small")
         links = [
             f"[{label}]({url})"
             for label, url in (
@@ -495,11 +657,77 @@ class General(commands.Cog, description="Server, user, and bot info"):
             )
             if url
         ]
+        status_page = [
+            f"### Bot"
+            f"\n**Servers:** `{len(self.bot.guilds):,}`"
+            f"\n**Users:** `{len(self.bot.users):,}`"
+            f"{shards}"
+            f"\n**Commands:** `{registered_commands(self.bot):,}` registered"
+            f"\n**Commands run:** `{self.commands_run:,}` this session",
+            f"### Host"
+            f"\n**CPU:** {meter(cpu, 100)} `{cpu:.0f}%`"
+            f"\n**RAM:** {meter(memory.used, memory.total)} `{memory.used / 2**30:.1f} / {memory.total / 2**30:.1f} GiB`"
+            f" · `{resident / 2**20:,.0f} MiB` of it is mine"
+            f"\n**Threads:** `{self._current_process.num_threads():,}`"
+            f"\n**Python:** `{platform.python_version()}`"
+            f"\n**OS:** `{platform.system()} {platform.release()}`",
+            f"### Latency"
+            f"\n**Websocket:** {meter(websocket_latency, METER_MS)} {websocket}"
+            f"\n**API:** {meter(api_latency, METER_MS)} `{api_latency:,.0f}ms`",
+        ]
         if links:
-            items.append(ui.TextDisplay(f"### Links\n{' • '.join(links)}"))
-        items.append(ui.Separator())
-        items.append(ui.TextDisplay(f"-# Made in discord.py {discord.__version__}"))
-        await ctx.send(view=SporkLayout(*items, accent_colour=pastel_color(self.bot.user.id)))
+            status_page.append(f"### Links\n{' • '.join(links)}")
+        pages = {
+            STATUS_PAGE: status_page,
+            "What it is": [
+                "### What it is"
+                f"\nA single-process discord.py gateway bot on Python {platform.python_version()}. One asyncio loop"
+                " runs the gateway connection, every cog, the task loops, and an aiohttp server that the dashboard"
+                " calls over a private Docker network. All state lives in Postgres through one asyncpg pool; the"
+                " only files on disk are logs and whisper models. Commands are hybrids: the same callback answers"
+                " a slash command and a prefix command."
+            ],
+            "Modules": [
+                "### Modules"
+                "\n**Info cards** — `whois`, `serverinfo`, `inviteinfo`, built as Components V2 layouts"
+                f"\n**Voice recaps** — consent-gated capture → local whisper (`{whisper_model}`) → one"
+                f" `{recap_model}` call → a searchable per-server journal, metered by recorded minutes"
+                "\n**Anti-brainrot** — wordlist heat with decay, escalating warnings, timeouts; numbers only, never text"
+                "\n**Activity counts** — messages, joins, leaves, and commands per day, counted from events, flushed in"
+                " one batched transaction; no message is ever read"
+                "\n**Help** — built from the command registry on every call, lists only what you can run"
+                "\n**Developer tools** — the `/dev` group: server and user insights, charts, an audit log"
+                "\n**Internal API** — bearer-token aiohttp routes the dashboard uses; never published, never routed"
+            ],
+            "Dependencies": [f"### Dependencies\n{dependency_lines()}"],
+            "Runtime": [
+                "### Runtime"
+                "\n**Image:** `python:3.13-slim`, multi-stage, non-root (UID 10001), `ffmpeg` and `libopus` for voice"
+                f"\n**Database:** PostgreSQL `{postgres}` in a sidecar container, schema applied at startup"
+                "\n**Dashboard:** Next.js in its own container behind Traefik; it has no database of its own"
+                "\n**Config:** one `config.py` bind-mounted read-only; no `.env`, no secrets in the image"
+                "\n**Shutdown:** SIGTERM is handled, so `docker stop` closes the gateway session cleanly"
+            ],
+        }
+        return AboutReading(
+            header=(
+                f"# About Superior Spork"
+                f"\n{status} · running for `{how_long(discord.utils.utcnow() - started)}`, started {ts(started):R}"
+            ),
+            footer=(
+                f"-# Made in discord.py {discord.__version__} on Python {platform.python_version()}"
+                f" • Running since {ts(started):F}"
+            ),
+            colour=colour,
+            pages=pages,
+        )
+
+    @commands.hybrid_command()
+    @commands.cooldown(1, 5.0, commands.BucketType.user)
+    async def about(self, ctx: Context) -> None:
+        """Shows info about the bot"""
+        view = AboutView(self, ctx.channel, await self.about_reading(ctx.channel))
+        view.message = await ctx.send(view=view)
 
 
 async def setup(bot: Spork) -> None:
