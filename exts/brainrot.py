@@ -237,15 +237,12 @@ class Brainrot(commands.Cog, description="Heat, mutes, and the leaderboard for b
             if slot.holders == 0:
                 self._slots.pop(key, None)
 
-    # detection
-
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message) -> None:
         await self.inspect(message)
 
     @commands.Cog.listener()
     async def on_raw_message_edit(self, payload: discord.RawMessageUpdateEvent) -> None:
-        # edits also fire when discord unfurls an embed; skip when the text is known not to have changed
         before = payload.cached_message
         if before is not None and before.content == payload.message.content:
             return
@@ -297,8 +294,6 @@ class Brainrot(commands.Cog, description="Heat, mutes, and the leaderboard for b
             return False
         root = command.root_parent or command
         return root.qualified_name == self.brainrot.qualified_name
-
-    # consequences
 
     async def _respond(
         self,
@@ -466,8 +461,6 @@ class Brainrot(commands.Cog, description="Heat, mutes, and the leaderboard for b
         except discord.HTTPException as exc:
             _logger.debug(f"could not post to the brainrot mod log in {guild.id}", exc_info=exc)
 
-    # role mutes survive restarts through the database; the sweep is the only thing that ends them
-
     @commands.Cog.listener()
     async def on_member_join(self, member: discord.Member) -> None:
         config = await self.store.get_config(member.guild.id)
@@ -526,8 +519,6 @@ class Brainrot(commands.Cog, description="Heat, mutes, and the leaderboard for b
     @cleanup.error
     async def cleanup_error(self, error: BaseException) -> None:
         _logger.error("brainrot cleanup loop errored", exc_info=error)
-
-    # the service layer: one function per change, shared by the commands and the internal api
 
     async def _record(
         self, guild: discord.Guild, actor: Actor, source: ActionSource, field: str, before: ChangeValue, after: ChangeValue
@@ -799,8 +790,6 @@ class Brainrot(commands.Cog, description="Heat, mutes, and the leaderboard for b
     async def refuse(self, ctx: GuildContext, error: BrainrotError) -> None:
         await ctx.send(str(error), ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
-    # commands
-
     @commands.hybrid_group()
     async def brainrot(self, ctx: GuildContext) -> None:
         """Anti-brainrot: heat, mutes, and the leaderboard"""
@@ -901,8 +890,6 @@ class Brainrot(commands.Cog, description="Heat, mutes, and the leaderboard for b
                 await self.store.set_config(guild.id, column, kept)
         await ctx.send(f"Pruned {plural(dropped):entry|entries} that no longer exist.", ephemeral=True)
 
-    # channels
-
     @brainrot.group()
     async def channels(self, ctx: GuildContext) -> None:
         """Which channels are watched"""
@@ -967,8 +954,6 @@ class Brainrot(commands.Cog, description="Heat, mutes, and the leaderboard for b
             ui.TextDisplay(f"-# {'On' if config.enabled else 'Off'} • Guild ID: {ctx.guild.id}"),
         ]
         await ctx.send(view=SporkLayout(*items, accent_colour=pastel_color(ctx.guild.id)), ephemeral=True)
-
-    # terms and the allowlist
 
     async def term_autocomplete(self, interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
         if interaction.guild is None:
@@ -1120,8 +1105,6 @@ class Brainrot(commands.Cog, description="Heat, mutes, and the leaderboard for b
         ]
         await ctx.send(view=SporkLayout(*items, accent_colour=pastel_color(ctx.guild.id)), ephemeral=True)
 
-    # exemptions
-
     @brainrot.group()
     async def exempt(self, ctx: GuildContext) -> None:
         """Roles and members the heat system leaves alone"""
@@ -1192,8 +1175,6 @@ class Brainrot(commands.Cog, description="Heat, mutes, and the leaderboard for b
         view = SporkLayout(*items, accent_colour=pastel_color(ctx.guild.id))
         await ctx.send(view=view, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
-    # config
-
     @brainrot.group()
     async def config(self, ctx: GuildContext) -> None:
         """Mute mode, durations, warnings, and the mod log"""
@@ -1218,7 +1199,8 @@ class Brainrot(commands.Cog, description="Heat, mutes, and the leaderboard for b
         problems = self.readiness(ctx.guild, config)
         items: list[ui.Item] = [
             ui.TextDisplay(
-                f"# Anti-brainrot config\n{'On' if config.enabled else 'Off'} • {plural(len(config.channel_ids)):channel} watched"
+                f"# Anti-brainrot config\n{'On' if config.enabled else 'Off'}"
+                f" • {plural(len(config.channel_ids)):channel} watched"
             ),
             ui.Separator(spacing=discord.SeparatorSpacing.large),
             ui.TextDisplay(f"### Mute at {MAX_HEAT} heat\n{mute}"),
@@ -1376,8 +1358,6 @@ class Brainrot(commands.Cog, description="Heat, mutes, and the leaderboard for b
         note = f"\n╰ Heads up: {problem}" if problem else ""
         await ctx.send(f"Mutes, timeouts, and pardons now go to {channel.mention}.{note}", ephemeral=True)
 
-    # moderation and the public surfaces
-
     @brainrot.command()
     @commands.guild_only()
     @commands.has_guild_permissions(moderate_members=True)
@@ -1470,7 +1450,8 @@ class Brainrot(commands.Cog, description="Heat, mutes, and the leaderboard for b
         rest = rows[PODIUM_SIZE:]
         if rest:
             lines = "\n".join(
-                f"**#{place}** {name_of(row['user_id'])} • {tier_title(row['lifetime_offenses'])} • `{row['lifetime_offenses']:,}`"
+                f"**#{place}** {name_of(row['user_id'])} • {tier_title(row['lifetime_offenses'])}"
+                f" • `{row['lifetime_offenses']:,}`"
                 for place, row in enumerate(rest, start=PODIUM_SIZE + 1)
             )
             items.append(ui.TextDisplay(f"### The rest of the kitchen\n{lines}"))

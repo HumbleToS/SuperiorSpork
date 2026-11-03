@@ -81,9 +81,6 @@ def member_activity(days: int = 7) -> MemberActivity:
     )
 
 
-# helpers
-
-
 def test_nice_ceilings_and_ticks() -> None:
     assert [nice_ceiling(v) for v in (0, 1, 2, 3, 7, 10, 11, 45, 99, 100, 101, 2500)] == [
         1,
@@ -123,9 +120,6 @@ def test_truncate_and_tracking_note() -> None:
     assert RANGE_DAYS == {"7d": 7, "30d": 30, "90d": 90}
 
 
-# builders
-
-
 def test_server_chart_panels() -> None:
     activity = guild_activity(silent_days=5, tracking_since=at(TODAY - datetime.timedelta(days=24)))
     names = {100: "#general", 101: "#off-topic"}
@@ -158,9 +152,6 @@ def test_member_chart_panels() -> None:
         and commands.bars[0] == ("brainrot terms ad…", 4)
         and commands.title == "Commands used"
     )
-
-
-# renders
 
 
 def decode(png: bytes) -> Image.Image:

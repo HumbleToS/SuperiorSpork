@@ -43,12 +43,10 @@ class Stats(commands.Cog, description="Activity counts for this server, and the 
     async def cog_unload(self) -> None:
         self.flush.cancel()
         self.cleanup.cancel()
-        await self.write()  # whatever the last interval counted goes out with the process
+        await self.write()
 
     def tracked(self, guild_id: int) -> bool:
         return self._loaded and guild_id not in self.disabled and self.bot.get_guild(guild_id) is not None
-
-    # counting: the events only, never the text
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message) -> None:
@@ -89,8 +87,6 @@ class Stats(commands.Cog, description="Activity counts for this server, and the 
             interaction.guild_id, interaction.user.id, command.qualified_name, discord.utils.utcnow()
         )
 
-    # the batched write: one transaction per interval, and once more on the way out
-
     async def write(self) -> int:
         async with self._lock:
             if self.counters.is_empty():
@@ -114,8 +110,6 @@ class Stats(commands.Cog, description="Activity counts for this server, and the 
     @flush.error
     async def flush_error(self, error: BaseException) -> None:
         _logger.error("stats flush loop errored", exc_info=error)
-
-    # servers the bot has left; counts are otherwise kept until a server turns them off
 
     @commands.Cog.listener()
     async def on_guild_join(self, guild: discord.Guild) -> None:
@@ -146,8 +140,6 @@ class Stats(commands.Cog, description="Activity counts for this server, and the 
     @cleanup.error
     async def cleanup_error(self, error: BaseException) -> None:
         _logger.error("stats cleanup loop errored", exc_info=error)
-
-    # the service layer: one path for the commands and anything else that flips a server
 
     def is_enabled(self, guild_id: int) -> bool:
         return guild_id not in self.disabled
@@ -183,8 +175,6 @@ class Stats(commands.Cog, description="Activity counts for this server, and the 
             return stored.estimate(counted) if stored is not None else None
         await self.store.set_message_total(guild.id, user_id, found.total, counted, now)
         return found.total
-
-    # commands
 
     @commands.hybrid_group()
     async def stats(self, ctx: GuildContext) -> None:

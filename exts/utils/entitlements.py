@@ -23,8 +23,6 @@ class Tier:
     sku_id: int | None
 
 
-# every quota tier lives here and nowhere else; final pricing and the Premium
-# Apps SKU ids are a launch blocker tracked in VOICE-RECAP-PLAN.md / HUMAN-TODO.md
 FREE = Tier("Free", 30 * 60, None)
 TIERS = (
     Tier("Tier 1", 5 * 3600, getattr(config, "SKU_TIER_1", 0) or None),

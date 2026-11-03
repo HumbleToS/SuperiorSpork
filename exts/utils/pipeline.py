@@ -98,7 +98,7 @@ class Pipeline:
         except Exception as exc:
             if row["attempts"] >= MAX_ATTEMPTS:
                 await self.store.fail(session_id, str(exc))
-                self.delete_audio(session_id)  # final failure also cleans up
+                self.delete_audio(session_id)
                 _logger.error(f"Session {session_id} failed permanently", exc_info=exc)
                 if self.on_failed is not None:
                     await self.on_failed(row, str(exc))

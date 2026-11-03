@@ -3,7 +3,6 @@
 .next
 node_modules
 Dockerfile
-docker-compose.yml
 .dockerignore
 .env
 .env.*

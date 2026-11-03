@@ -24,8 +24,6 @@ class SessionStore:
     def __init__(self, pool: asyncpg.Pool) -> None:
         self.pool = pool
 
-    # sessions and the job queue
-
     async def create_session(self, guild_id: int, channel_id: int, started_by: int) -> uuid.UUID:
         session_id = uuid.uuid4()
         await self.pool.execute(
@@ -94,8 +92,6 @@ class SessionStore:
         rows = await self.pool.fetch("SELECT id FROM voice_sessions WHERE status IN ('queued', 'processing')")
         return [row["id"] for row in rows]
 
-    # reading sessions back out
-
     async def get_session(self, guild_id: int, short_id: str) -> asyncpg.Record | None:
         return await self.pool.fetchrow(
             "SELECT * FROM voice_sessions WHERE guild_id = $1 AND id::text LIKE $2 || '%' LIMIT 1",
@@ -155,8 +151,6 @@ class SessionStore:
         )
         return deleted is not None
 
-    # retention and purge
-
     async def purge_expired(self, default_days: int = DEFAULT_RETENTION_DAYS) -> int:
         result = await self.pool.execute(
             """
@@ -182,8 +176,6 @@ class SessionStore:
             "DELETE FROM voice_usage WHERE month < $1::date - make_interval(months => $2)", _month(), keep_months
         )
 
-    # consent
-
     async def consent_map(self, guild_id: int) -> dict[int, str]:
         rows = await self.pool.fetch("SELECT user_id, status FROM voice_consent WHERE guild_id = $1", guild_id)
         return {row["user_id"]: row["status"] for row in rows}
@@ -202,8 +194,6 @@ class SessionStore:
         return await self.pool.fetchval(
             "SELECT status FROM voice_consent WHERE guild_id = $1 AND user_id = $2", guild_id, user_id
         )
-
-    # usage metering
 
     async def add_usage(self, guild_id: int, seconds: int) -> int:
         return await self.pool.fetchval(

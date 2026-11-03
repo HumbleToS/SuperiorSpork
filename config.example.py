@@ -18,7 +18,6 @@ os.environ["JISHAKU_NO_UNDERSCORE"] = "True"
 os.environ["JISHAKU_NO_DM_TRACEBACK"] = "True"
 os.environ["JISHAKU_HIDE"] = "True"  # owner tooling stays out of help and the dashboard's command list
 
-# voice recap module
 _anthropic_key = "key"
 _test_anthropic_key = "key"
 ANTHROPIC_KEY = _test_anthropic_key if TESTING else _anthropic_key
@@ -36,7 +35,7 @@ WHISPER_MODEL = "small"
 WHISPER_THREADS = 2
 MODELS_DIR = "./models"
 
-SKU_TIER_1 = 0  # set after Premium Apps SKU setup — CONFIRM token tracked in VOICE-RECAP-PLAN.md and HUMAN-TODO.md
+SKU_TIER_1 = 0  # set after Premium Apps SKU setup
 SKU_TIER_2 = 0
 
 REPORT_CHANNEL_ID = 0

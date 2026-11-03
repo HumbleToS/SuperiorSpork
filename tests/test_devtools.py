@@ -217,9 +217,6 @@ def viewer_guild_payload(guild_id: int = GUILD_ID) -> dict:
     }
 
 
-# the allowlist
-
-
 def test_owner_allowlist_is_pinned_and_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delattr(config, "DEV_OWNER_IDS", raising=False)
     assert owner_ids() == frozenset({739219467455823921})
@@ -233,9 +230,6 @@ def test_owner_allowlist_is_pinned_and_fails_closed(monkeypatch: pytest.MonkeyPa
 
     monkeypatch.setattr(config, "DEV_OWNER_IDS", "not a set of ids", raising=False)
     assert not is_dev_owner(OWNER_ID)
-
-
-# pure builders
 
 
 def test_pagination_packs_blocks_and_continues_oversized_ones() -> None:
@@ -355,9 +349,6 @@ def test_overview_sections_and_tally(guild: discord.Guild) -> None:
     assert "(from cache)" in degraded[2] and "Presence unavailable" in degraded[2] and "**Shard:** `2`" in degraded[5]
 
 
-# the audit store
-
-
 @pytest.fixture
 async def audit(pool) -> AuditStore:
     await pool.execute("TRUNCATE dev_audit")
@@ -376,9 +367,6 @@ async def test_audit_rows_come_back_newest_first_and_clamped(audit: AuditStore) 
     assert entries[0].target_user_id == USER_ID and entries[1].channel_id == GENERAL and entries[2].guild_id == GUILD_ID
     assert "shared to" in entries[1].line and f"user `{USER_ID}`" in entries[0].line
     assert len(await audit.recent(2)) == 2 and len(await audit.recent(999)) == 3 and len(await audit.recent(0)) == 1
-
-
-# the cog, offline
 
 
 class FakeResponse:
@@ -505,10 +493,10 @@ async def rig(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
 
     bot.pool = None
     cog = Developer(bot)
-    cog.audit = FakeAudit()  # type: ignore[assignment] — in-memory stand-in
+    cog.audit = FakeAudit()  # type: ignore[assignment]
     await bot.add_cog(cog)
     stats = Stats(bot)
-    stats.store = FakeStatsStore()  # type: ignore[assignment] — in-memory stand-in
+    stats.store = FakeStatsStore()  # type: ignore[assignment]
     await bot.add_cog(stats)
     stats.flush.cancel()
     stats.cleanup.cancel()
@@ -821,9 +809,6 @@ async def test_dev_log_channel_gets_one_line(rig: SimpleNamespace, monkeypatch: 
     assert posted[0]["allowed_mentions"].everyone is False
 
 
-# insights: the commands over a fake stats store and a stubbed renderer
-
-
 def guild_activity_for(guild_id: int, span, *, tracking_since=None):
     return GuildActivity(
         guild_id=guild_id,
@@ -1043,7 +1028,7 @@ async def test_user_insights_includes_brainrot_when_the_cog_is_loaded(insights: 
     cog = Brainrot(rig.bot)
     store = FakeStore(BrainrotConfig(GUILD_ID))
     store.states[(GUILD_ID, MOD_ID)] = HeatState(heat=3, heat_updated_at=discord.utils.utcnow(), lifetime_offenses=17)
-    cog.store = store  # type: ignore[assignment] — in-memory stand-in
+    cog.store = store  # type: ignore[assignment]
     await rig.bot.add_cog(cog)
     cog.expire_mutes.cancel()
     cog.cleanup.cancel()
@@ -1053,9 +1038,6 @@ async def test_user_insights_includes_brainrot_when_the_cog_is_loaded(insights: 
         assert "### Anti-brainrot\n**Heat:** `3` · **Lifetime offenses:** `17`" in card_text(interaction.calls[1][2])
     finally:
         await rig.bot.remove_cog(cog.qualified_name)
-
-
-# lifetime counts: the search endpoint asked for totals only, cached, and never allowed to break the card
 
 
 def test_search_query_and_lifetime_section() -> None:
@@ -1129,9 +1111,6 @@ async def test_user_insights_survives_search_being_refused_or_never_indexed(
     interaction = FakeInteraction(OWNER_ID)
     await rig.command("dev user insights").callback(rig.cog, interaction, None, str(USER_ID), None, "30d")
     assert "**Messages:** unavailable — the search request failed" in card_text(interaction.calls[1][2])
-
-
-# the storage card
 
 
 def test_human_size_and_storage_sections() -> None:

@@ -178,8 +178,6 @@ class InternalApi(commands.Cog):
     def token() -> str:
         return str(getattr(config, "API_TOKEN", "") or "")
 
-    # middleware
-
     @web.middleware
     async def authenticate(self, request: web.Request, handler: Handler) -> web.StreamResponse:
         scheme, _, credential = request.headers.get("Authorization", "").partition(" ")
@@ -205,8 +203,6 @@ class InternalApi(commands.Cog):
         except Exception:
             _logger.exception(f"internal api failed on {request.method} {request.path}")
             return ApiError(500, "internal", "Something broke on my side; it's been logged.").response()
-
-    # who is asking, and about which guild
 
     def acting_user(self, request: web.Request, *, allow_query: bool = False) -> int:
         value = request.headers.get(USER_HEADER)
@@ -288,8 +284,6 @@ class InternalApi(commands.Cog):
             "accent": colour_hex(pastel_color(guild.id)),
         }
 
-    # the process
-
     async def health(self, request: web.Request) -> web.Response:
         latency = self.bot.latency
         if not self.bot.is_ready() or not math.isfinite(latency):
@@ -341,8 +335,6 @@ class InternalApi(commands.Cog):
                 },
             }
         )
-
-    # guilds and their furniture
 
     async def guilds(self, request: web.Request) -> web.Response:
         user_id = self.acting_user(request, allow_query=True)
@@ -408,8 +400,6 @@ class InternalApi(commands.Cog):
         member = await self.member_of(guild, snowflake(request.match_info["user_id"], "user_id"))
         return ok(user_dict(member))
 
-    # anti-brainrot config
-
     async def config_response(self, guild: discord.Guild, cog: Brainrot) -> web.Response:
         brainrot_config = await cog.store.get_config(guild.id)
         return ok(config_dict(brainrot_config, cog.readiness(guild, brainrot_config)))
@@ -466,8 +456,6 @@ class InternalApi(commands.Cog):
         if "enabled" in body:
             await cog.set_enabled(guild, boolean(body["enabled"], "enabled"), actor=actor, source=SOURCE)
         return await self.config_response(guild, cog)
-
-    # anti-brainrot lists: the dashboard sends the whole list, the bot diffs and applies it item by item
 
     @staticmethod
     def channels_dict(guild: discord.Guild, brainrot_config: BrainrotConfig) -> dict[str, Any]:
@@ -637,8 +625,6 @@ class InternalApi(commands.Cog):
             return ApiError(error.status, error.code, error.message, field=error.field, problems=error.problems, data=state)
         status = _STATUS_FOR.get(error.code, 422)
         return ApiError(status, error.code, str(error), field=error.field, problems=error.problems, data=state)
-
-    # anti-brainrot people
 
     async def summary(self, request: web.Request) -> web.Response:
         guild, _ = await self.scoped(request)

@@ -35,7 +35,7 @@ def setup_logging() -> None:
 
     if not config.TESTING:
         Path("logs").mkdir(exist_ok=True)
-        max_bytes = 4 * 1024 * 1024  # 4 MB
+        max_bytes = 4 * 1024 * 1024
         rfh = logging.handlers.RotatingFileHandler("logs/superior-spork.log", maxBytes=max_bytes, backupCount=10)
         rfh.setLevel(logging.DEBUG)
         rfh.setFormatter(log_fmt)
@@ -79,7 +79,6 @@ class Spork(commands.Bot):
         _logger.info("Extension: jishaku loaded successfully")
 
     async def on_message_edit(self, before: discord.Message, after: discord.Message) -> None:
-        # edits also fire when discord unfurls an embed; only re-run on real content changes
         if before.content != after.content:
             await self.process_commands(after)
 
@@ -88,7 +87,6 @@ async def get_prefix(bot: Spork, message: discord.Message) -> list[str]:
     prefix = config.PREFIX
     if message.guild:
         prefix = await bot.settings.get_prefix(message.guild.id) or config.PREFIX
-    # the prefix is case-insensitive: hand back the casing the message actually used so it matches
     if message.content[: len(prefix)].casefold() == prefix.casefold():
         prefix = message.content[: len(prefix)]
     return commands.when_mentioned_or(prefix)(bot, message)
@@ -98,7 +96,6 @@ async def main() -> None:
     setup_logging()
     async with ClientSession() as session, asyncpg.create_pool(config.DB_URL, command_timeout=30) as pool:
         async with Spork(pool=pool, session=session) as bot:
-            # docker stop sends SIGTERM, which Client.run/start does not handle
             loop = asyncio.get_running_loop()
             for sig in (signal.SIGINT, signal.SIGTERM):
                 loop.add_signal_handler(sig, lambda: asyncio.create_task(bot.close()))

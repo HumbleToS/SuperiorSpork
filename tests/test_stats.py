@@ -60,9 +60,6 @@ def at(day: datetime.date, hour: int = 12) -> datetime.datetime:
     return datetime.datetime.combine(day, datetime.time(hour=hour), tzinfo=UTC)
 
 
-# counters
-
-
 def test_counters_fold_into_every_table_and_reset() -> None:
     counters = Counters()
     counters.record_message(1, 10, 100, AT)
@@ -123,9 +120,6 @@ def test_counters_forget_one_guild_and_cap_command_names() -> None:
     assert counters.drain().command_days[0][2] == "x" * MAX_COMMAND_LENGTH
 
 
-# pure helpers
-
-
 def test_pending_messages_count_one_member_in_one_server() -> None:
     counters = Counters()
     counters.record_message(1, 10, 100, at(TODAY, 9))
@@ -180,8 +174,6 @@ def test_started_within_and_rank_percent() -> None:
     assert MemberRank(rank=1, ranked=200, messages=50).top_percent == 0.5
     assert MemberRank(rank=200, ranked=200, messages=1).top_percent == 100.0
 
-
-# the store, against postgres
 
 STATS_TABLES = (
     "stats_guilds",
@@ -394,9 +386,6 @@ async def test_member_queries(store: StatsStore) -> None:
     assert nobody.total_messages == 0 and nobody.rank is None and nobody.top_channels == () and nobody.top_commands == ()
 
 
-# the cog, offline
-
-
 class FakeStore:
     def __init__(self) -> None:
         self.batches: list[Batch] = []
@@ -460,7 +449,7 @@ async def rig() -> SimpleNamespace:
 
     bot.pool = None  # the cog only hands the pool to the store, which we replace
     cog = Stats(bot)
-    cog.store = FakeStore()  # type: ignore[assignment] — the in-memory stand-in for this harness
+    cog.store = FakeStore()  # type: ignore[assignment]
     await bot.add_cog(cog)
     cog.flush.cancel()  # the loops are driven by hand here
     cog.cleanup.cancel()
@@ -634,9 +623,6 @@ async def test_leaving_a_guild_drops_pending_counts_and_starts_the_grace_period(
 
     await rig.cog.on_guild_join(rig.guild)
     assert rig.store.present == [GUILD_ID] and GUILD_ID not in rig.store.left
-
-
-# lifetime totals for whois: one search baseline, then the collector's counts on top
 
 
 async def test_lifetime_messages_searches_once_then_counts_on_top(

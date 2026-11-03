@@ -1,5 +1,4 @@
 # syntax=docker/dockerfile:1
-# Multi-stage, Next.js standalone output, non-root runtime. Secrets arrive only through env at runtime.
 
 FROM node:24-alpine AS deps
 WORKDIR /app

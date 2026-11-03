@@ -79,9 +79,6 @@ class HelpIndex:
         return discord.utils.find(lambda e: e.name.casefold() == wanted, self.entries)
 
 
-# pure helpers
-
-
 def truncate(text: str, limit: int = LINE_BUDGET) -> str:
     """Cuts on a word boundary with an ellipsis, never mid-word unless the first word alone is too long."""
     text = " ".join(text.split())
@@ -140,9 +137,6 @@ def detail_lines(entry: HelpEntry) -> list[str]:
     if entry.guild_only:
         lines.append("-# Servers only")
     return lines[:DETAIL_LINES]
-
-
-# building the index from the live command registry
 
 
 def _first_paragraph(text: str) -> str:
