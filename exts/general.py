@@ -213,6 +213,7 @@ class General(commands.Cog, description="Server, user, and bot info"):
         psutil.cpu_percent()  # same for the host-wide reading
         self._profile_cache = TTLCache(ttl=900)  # banners/accents barely change; 15 minutes spares the API
         self.commands_run = 0
+        self.dependency_lines = dependency_lines()  # read once: installed versions never change while the process lives
         self.refresh_cooldown: commands.CooldownMapping[discord.Interaction] = commands.CooldownMapping.from_cooldown(
             1, REFRESH_COOLDOWN, lambda interaction: interaction.user.id
         )
@@ -699,7 +700,7 @@ class General(commands.Cog, description="Server, user, and bot info"):
                 "\n**Developer tools** — the `/dev` group: server and user insights, charts, an audit log"
                 "\n**Internal API** — bearer-token aiohttp routes the dashboard uses; never published, never routed"
             ],
-            "Dependencies": [f"### Dependencies\n{dependency_lines()}"],
+            "Dependencies": [f"### Dependencies\n{self.dependency_lines}"],
             "Runtime": [
                 "### Runtime"
                 "\n**Image:** `python:3.13-slim`, multi-stage, non-root (UID 10001), `ffmpeg` and `libopus` for voice"
@@ -726,6 +727,7 @@ class General(commands.Cog, description="Server, user, and bot info"):
     @commands.cooldown(1, 5.0, commands.BucketType.user)
     async def about(self, ctx: Context) -> None:
         """Shows info about the bot"""
+        await ctx.defer()
         view = AboutView(self, ctx.channel, await self.about_reading(ctx.channel))
         view.message = await ctx.send(view=view)
 
