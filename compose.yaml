@@ -12,7 +12,6 @@ services:
     volumes:
       - ./config.py:/app/config.py:ro
       - spork-logs:/app/logs
-      - spork-models:/app/models
     networks:
       - default
       - spork-internal
@@ -113,7 +112,6 @@ services:
 volumes:
   spork-db-data:
   spork-logs:
-  spork-models:
 
 networks:
   # Traefik's network, owned by its own compose project; only the dashboard joins it

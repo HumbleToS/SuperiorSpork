@@ -39,7 +39,6 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]
-"exts/utils/capture.py" = ["SIM115"]
 "exts/utils/time.py" = ["N801"]
 "exts/utils/wording.py" = ["N801"]
 "tests/*" = ["ANN"]

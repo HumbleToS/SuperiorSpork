@@ -107,7 +107,6 @@ INVITE_PERMISSIONS = discord.Permissions(
     manage_messages=True,
     moderate_members=True,
     manage_roles=True,
-    connect=True,
 )
 _PERMISSION_NAMES = (
     "view_channel",

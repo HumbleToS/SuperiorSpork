@@ -14,7 +14,7 @@ export default async function PrivacyPage() {
   const session = await getSession();
   return (
     <PublicFrame signedIn={session !== null}>
-      <LegalPage title="Privacy policy" updated="2026-10-02">
+      <LegalPage title="Privacy policy" updated="2026-11-26">
         <p>
           Sprok is a Discord bot and a companion dashboard at sprok.umbleh.dev, operated by umbleh. This policy says what they collect,
           why, how long it&rsquo;s kept, and how to get rid of it. The short version: the bot keeps what it needs to run the features a
@@ -26,15 +26,6 @@ export default async function PrivacyPage() {
         <p>
           Per-server configuration: the command prefix, which features are on, channel and role ids the server picked, and the
           settings for each feature. Stored for as long as the bot is in the server.
-        </p>
-        <h3>Voice recaps</h3>
-        <p>
-          Voice audio is captured only during a session someone explicitly starts with <code>record start</code>, announced in the
-          channel, and only from members who acknowledged inclusion. Raw audio is deleted the moment transcription finishes. The
-          transcript and an AI-written recap are kept for the server&rsquo;s retention window (90 days unless the server changed it)
-          and are used only to produce, search, and show recaps in that server. Transcription runs locally; the recap is produced by
-          one request to an AI provider that receives the transcript and nothing else about you. A per-server count of recorded
-          minutes is kept for quotas. <code>optout</code> permanently excludes your audio in a server.
         </p>
         <h3>Anti-brainrot</h3>
         <p>
@@ -76,9 +67,9 @@ export default async function PrivacyPage() {
 
         <h2>Who can see what</h2>
         <p>
-          Server admins (members with Manage Server) can see their own server&rsquo;s settings and anti-brainrot data. Recaps are
-          visible to the server according to its own settings. Nobody outside the server sees any of it, with the one exception
-          below. The operator can access the database for maintenance and does not read or analyse content beyond that.
+          Server admins (members with Manage Server) can see their own server&rsquo;s settings and anti-brainrot data. Nobody
+          outside the server sees any of it, with the one exception below. The operator can access the database for maintenance
+          and does not read or analyse content beyond that.
         </p>
         <h3>Developer access</h3>
         <p>
@@ -95,10 +86,6 @@ export default async function PrivacyPage() {
             own policies.
           </li>
           <li>
-            <strong>An AI provider</strong> for voice recaps (Anthropic, or Cloudflare Workers AI while testing) — receives a session
-            transcript to write the recap, nothing else.
-          </li>
-          <li>
             <strong>Cloudflare</strong> — sits in front of the dashboard as a proxy and sees the web traffic like any CDN.
           </li>
         </ul>
@@ -106,7 +93,6 @@ export default async function PrivacyPage() {
 
         <h2>How long, and how to delete</h2>
         <ul>
-          <li>Recaps and transcripts: the server&rsquo;s retention window, or <code>recap delete</code> for one session.</li>
           <li>Anti-brainrot numbers: pruned automatically once they have decayed; the activity log keeps 30 days.</li>
           <li>
             Activity counts: kept while the server keeps them on, deleted at once with <code>stats off</code> (Manage Server).

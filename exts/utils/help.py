@@ -255,8 +255,6 @@ def permissions_for(command: commands.Command[Any, ..., Any]) -> tuple[tuple[str
             guild_only = True
         elif qualname.endswith("guild_owner"):
             names.append("Server owner")
-        elif qualname.endswith("recorder"):
-            names.append("Recorder role or Manage Server")
     return tuple(dict.fromkeys(names)), guild_only
 
 
