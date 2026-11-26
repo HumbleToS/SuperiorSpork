@@ -52,9 +52,6 @@ DEPENDENCIES: tuple[tuple[str, str], ...] = (
     ("discord.py", "gateway, app commands, Components V2"),
     ("asyncpg", "Postgres driver, one pool for the process"),
     ("aiohttp", "one shared session, plus the internal API server"),
-    ("discord-ext-voice-recv", "voice receive for recordings"),
-    ("PyNaCl", "voice encryption"),
-    ("faster-whisper", "local transcription on CTranslate2"),
     ("Pillow", "activity charts"),
     ("psutil", "the host numbers on this card"),
     ("jishaku", "owner debugging"),
@@ -564,12 +561,9 @@ class General(commands.Cog, description="Server, user, and bot info"):
             ui.Separator(spacing=discord.SeparatorSpacing.large),
             ui.TextDisplay(
                 "### What gets collected"
-                "\nVoice audio is captured only during sessions someone explicitly starts with `record start`,"
-                " announced in chat, and only from users who acknowledged inclusion. Raw audio is deleted the"
-                " moment transcription finishes; the transcript and an AI recap are kept for the server's"
-                " retention window (90 days unless changed). In servers that turn on anti-brainrot, messages in"
-                " the opted-in channels are checked against a wordlist; only heat numbers and counters are stored,"
-                " never the text. Every server also gets activity counts — messages, joins, leaves, and commands per"
+                "\nIn servers that turn on anti-brainrot, messages in the opted-in channels are checked against a"
+                " wordlist; only heat numbers and counters are stored, never the text."
+                " Every server also gets activity counts — messages, joins, leaves, and commands per"
                 " day, by channel and by member — as numbers only, never text, kept until the server turns them off"
                 " with `stats off`. `whois` shows a member's lifetime message count and rank: one baseline from"
                 " Discord's own search index, kept up to date from those counts. The developer can see the counts,"
@@ -578,8 +572,7 @@ class General(commands.Cog, description="Server, user, and bot info"):
             ),
             ui.TextDisplay(
                 "### How to delete"
-                "\n`optout` permanently excludes your audio in a server, `recap delete` removes a whole session,"
-                " `stats off` (Manage Server) stops activity counts and deletes them, `report` asks for your own"
+                "\n`stats off` (Manage Server) stops activity counts and deletes them, `report` asks for your own"
                 " counts to be deleted, and removing me from a server purges everything I stored for it."
             ),
             ui.TextDisplay(f"[Privacy Policy]({privacy_url}) • [Terms of Service]({terms_url})"),
@@ -646,8 +639,6 @@ class General(commands.Cog, description="Server, user, and bot info"):
         status, colour = self.health(api_latency, websocket_latency, cpu)
         websocket = f"`{websocket_latency:,.0f}ms`" if math.isfinite(websocket_latency) else "`n/a`"
         shards = f"\n**Shards:** `{self.bot.shard_count:,}`" if self.bot.shard_count else ""
-        recap_model = getattr(config, "RECAP_MODEL", "claude-haiku-4-5-20251001")
-        whisper_model = getattr(config, "WHISPER_MODEL", "small")
         links = [
             f"[{label}]({url})"
             for label, url in (
@@ -685,14 +676,12 @@ class General(commands.Cog, description="Server, user, and bot info"):
                 f"\nA single-process discord.py gateway bot on Python {platform.python_version()}. One asyncio loop"
                 " runs the gateway connection, every cog, the task loops, and an aiohttp server that the dashboard"
                 " calls over a private Docker network. All state lives in Postgres through one asyncpg pool; the"
-                " only files on disk are logs and whisper models. Commands are hybrids: the same callback answers"
-                " a slash command and a prefix command."
+                " only files on disk are logs. Commands are hybrids: the same callback answers a slash command and"
+                " a prefix command."
             ],
             "Modules": [
                 "### Modules"
                 "\n**Info cards** — `whois`, `serverinfo`, `inviteinfo`, built as Components V2 layouts"
-                f"\n**Voice recaps** — consent-gated capture → local whisper (`{whisper_model}`) → one"
-                f" `{recap_model}` call → a searchable per-server journal, metered by recorded minutes"
                 "\n**Anti-brainrot** — wordlist heat with decay, escalating warnings, timeouts; numbers only, never text"
                 "\n**Activity counts** — messages, joins, leaves, and commands per day, counted from events, flushed in"
                 " one batched transaction; no message is ever read"
@@ -703,7 +692,7 @@ class General(commands.Cog, description="Server, user, and bot info"):
             "Dependencies": [f"### Dependencies\n{self.dependency_lines}"],
             "Runtime": [
                 "### Runtime"
-                "\n**Image:** `python:3.13-slim`, multi-stage, non-root (UID 10001), `ffmpeg` and `libopus` for voice"
+                "\n**Image:** `python:3.13-slim`, multi-stage, non-root (UID 10001)"
                 f"\n**Database:** PostgreSQL `{postgres}` in a sidecar container, schema applied at startup"
                 "\n**Dashboard:** Next.js in its own container behind Traefik; it has no database of its own"
                 "\n**Config:** one `config.py` bind-mounted read-only; no `.env`, no secrets in the image"

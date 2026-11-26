@@ -13,7 +13,6 @@ from discord.ext import commands
 
 import config
 from exts import EXTENSIONS
-from exts.utils.sessions import SessionStore
 from exts.utils.settings import GuildSettings
 
 
@@ -55,7 +54,7 @@ class Spork(commands.Bot):
                 message_content=True,  # privileged: prefix commands and the cleanup prefix check
                 messages=True,
                 presences=True,  # privileged: spotify and status counts in whois/serverinfo
-                voice_states=True,  # voice recap recording sessions
+                voice_states=True,  # who is in which voice channel, for the developer viewer
             ),
             status=Status.dnd,
             activity=Activity(type=ActivityType.watching, name=f"my bad code | {config.PREFIX}help"),
@@ -65,7 +64,6 @@ class Spork(commands.Bot):
         self.pool = pool
         self.session = session
         self.settings = GuildSettings(pool)
-        self.sessions = SessionStore(pool)
 
     async def setup_hook(self) -> None:
         for ext in EXTENSIONS:

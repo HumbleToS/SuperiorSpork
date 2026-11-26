@@ -14,7 +14,7 @@ export default async function TermsPage() {
   const session = await getSession();
   return (
     <PublicFrame signedIn={session !== null}>
-      <LegalPage title="Terms of service" updated="2026-09-16">
+      <LegalPage title="Terms of service" updated="2026-11-26">
         <p>
           These terms cover the Sprok Discord bot and the dashboard at sprok.umbleh.dev, operated by umbleh. By adding the bot to a
           server or signing in to the dashboard you agree to them. They sit on top of Discord&rsquo;s own Terms of Service and
@@ -24,20 +24,10 @@ export default async function TermsPage() {
         <h2>Using the bot</h2>
         <ul>
           <li>You need to be allowed to add bots to a server to add this one, and to have Manage Server to use the dashboard for it.</li>
-          <li>
-            Don&rsquo;t use the bot to break Discord&rsquo;s rules, to harass anyone, or to record people who haven&rsquo;t agreed to it. Voice
-            recording announces itself and only captures members who acknowledged inclusion; don&rsquo;t try to get around that.
-          </li>
+          <li>Don&rsquo;t use the bot to break Discord&rsquo;s rules or to harass anyone.</li>
           <li>Don&rsquo;t try to overload, probe, or reverse the bot, its API, or the dashboard.</li>
           <li>Server admins are responsible for how they configure features in their server, including the anti-brainrot word list.</li>
         </ul>
-
-        <h2>Paid features</h2>
-        <p>
-          Voice recaps are metered by recorded minutes per month. A free allowance exists; anything beyond it is sold through Discord
-          (Premium Apps) under Discord&rsquo;s purchase terms. Prices and allowances may change; changes apply from the next billing
-          period.
-        </p>
 
         <h2>Availability</h2>
         <p>

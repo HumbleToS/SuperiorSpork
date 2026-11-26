@@ -110,7 +110,7 @@ anything the bot already knows.
 ```json
 {
   "application_id": "1227088846655586384",
-  "permissions": "1099780063302",
+  "permissions": "1374658358272",
   "invite_url": "https://discord.com/oauth2/authorize?client_id=...&scope=bot%20applications.commands&permissions=...",
   "prefix": ",,"
 }
