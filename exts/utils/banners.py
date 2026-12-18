@@ -25,6 +25,8 @@ FRAME_MS = 50
 HOLD_MS = 2000
 REVEAL_FRAMES = 34
 LOOP_FRAMES = 48
+TAPE_STEP = 12  # pixels the market tape moves per frame
+TAPE_FRAME_MS = 80
 SS = 4  # shapes are drawn this many times larger and shrunk, since Pillow doesn't antialias them
 RENDER_TIMEOUT = 8.0
 RGB = tuple[int, int, int]
@@ -196,9 +198,9 @@ def reveal(draw: Callable[[float], Image.Image], frames: int = REVEAL_FRAMES) ->
     return animate(images, [FRAME_MS] * (frames - 1) + [HOLD_MS], loop=False)
 
 
-def ambient(draw: Callable[[float], Image.Image], frames: int = LOOP_FRAMES) -> Banner:
+def ambient(draw: Callable[[float], Image.Image], frames: int = LOOP_FRAMES, frame_ms: int = FRAME_MS) -> Banner:
     # phase runs from 0 up to, never onto, 1, so the last frame leads straight back into the first
-    return animate([draw(i / frames) for i in range(frames)], [FRAME_MS] * frames, loop=True)
+    return animate([draw(i / frames) for i in range(frames)], [frame_ms] * frames, loop=True)
 
 
 @functools.cache
@@ -838,18 +840,21 @@ def market(quotes: tuple[tuple[str, int, float], ...], breaking: str | None) -> 
     if breaking:
         ImageDraw.Draw(base).rectangle((14, 206, WIDTH - 14, 262), fill=SCREEN_LIGHT)
         write(base, (200, 244), fit(breaking, "text", 28, WIDTH - 240), "text", 28, CREAM)
+    frames = max(LOOP_FRAMES, round(period / TAPE_STEP))
+    # an even count of half-second blinks, so the loop never cuts one short
+    blinks = 2 * max(1, round(frames * TAPE_FRAME_MS / 1000))
 
     def draw(t: float) -> Image.Image:
         frame = base.copy()
         offset = round(t * period)
         frame.paste(tape.crop((offset, 0, offset + inner, tape_height)), (14, tape_y))
         if breaking:
-            on = int(t * 6) % 2 == 0
+            on = int(t * blinks) % 2 == 0
             ImageDraw.Draw(frame).rectangle((14, 206, 186, 262), fill=RED if on else CREAM)
             write_centred(frame, (100, 235), "BREAKING", "display", 24, CREAM if on else RED)
         return frame
 
-    return ambient(draw, 60)
+    return ambient(draw, frames, TAPE_FRAME_MS)
 
 
 def yoink(amount: int, caught: bool) -> Banner:
