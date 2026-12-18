@@ -5,10 +5,12 @@ import math
 from typing import TYPE_CHECKING
 
 import discord
-from discord import app_commands
+from discord import app_commands, ui
 from discord.ext import commands
 
 from .utils.checks import NotGuildOwner
+from .utils.help import example_for
+from .utils.layouts import SporkLayout
 from .utils.wording import plural
 
 if TYPE_CHECKING:
@@ -60,10 +62,11 @@ class ErrorHandler(commands.Cog):
             return await ctx.send(f"You can do `{command_used}` again in {plural(int(current_cooldown)):second}")
         elif isinstance(error, commands.TooManyArguments):
             return await ctx.send(f"The command `{command_used}` was used with too many arguments")
-        elif isinstance(error, commands.MissingRequiredArgument):
-            return await ctx.send(f"You're missing the required argument `{error.param.name}`")
-        elif isinstance(error, commands.UserInputError):
-            return await ctx.send(f"The command `{command_used}` was used incorrectly")
+        elif isinstance(error, commands.UserInputError) and ctx.command is not None:
+            # a forgotten or mistyped argument gets a working example instead of a scolding
+            example = example_for(ctx.command, slash=False, prefix=ctx.clean_prefix)
+            text = f"**Try** `{example}`\n{ctx.command.short_doc}".rstrip()
+            return await ctx.send(view=SporkLayout(ui.TextDisplay(text)), allowed_mentions=discord.AllowedMentions.none())
         elif isinstance(error, NotGuildOwner):
             return await ctx.send(f"The command `{command_used}` can only be used by the server owner.")
         elif isinstance(error, commands.NoPrivateMessage):
