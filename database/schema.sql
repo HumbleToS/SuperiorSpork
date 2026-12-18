@@ -202,3 +202,32 @@ CREATE TABLE IF NOT EXISTS economy_ticks (
     event_percent integer,
     doge_change real
 );
+
+-- seed stays secret until the round settles; its sha256 is shown when the round opens
+CREATE TABLE IF NOT EXISTS roulette_rounds (
+    id bigserial PRIMARY KEY,
+    guild_id bigint NOT NULL,
+    channel_id bigint NOT NULL,
+    message_id bigint,
+    opener_id bigint NOT NULL,
+    seed bytea NOT NULL,
+    status text NOT NULL DEFAULT 'betting',
+    result smallint,
+    opened_at timestamptz NOT NULL,
+    settled_at timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS roulette_rounds_status_idx ON roulette_rounds (status);
+CREATE INDEX IF NOT EXISTS roulette_rounds_channel_idx ON roulette_rounds (channel_id, id DESC);
+
+CREATE TABLE IF NOT EXISTS roulette_bets (
+    id bigserial PRIMARY KEY,
+    round_id bigint NOT NULL REFERENCES roulette_rounds (id) ON DELETE CASCADE,
+    user_id bigint NOT NULL,
+    kind text NOT NULL,
+    numbers smallint[] NOT NULL,
+    amount bigint NOT NULL CHECK (amount > 0),
+    payout bigint
+);
+
+CREATE INDEX IF NOT EXISTS roulette_bets_round_idx ON roulette_bets (round_id, user_id);

@@ -52,7 +52,7 @@ DEPENDENCIES: tuple[tuple[str, str], ...] = (
     ("discord.py", "gateway, app commands, Components V2"),
     ("asyncpg", "Postgres driver, one pool for the process"),
     ("aiohttp", "one shared session, plus the internal API server"),
-    ("Pillow", "activity charts"),
+    ("Pillow", "activity charts, economy banners and the roulette table"),
     ("psutil", "the host numbers on this card"),
     ("jishaku", "owner debugging"),
 )
@@ -568,12 +568,15 @@ class General(commands.Cog, description="Server, user, and bot info"):
                 " with `stats off`. `whois` shows a member's lifetime message count and rank: one baseline from"
                 " Discord's own search index, kept up to date from those counts. The developer can see the counts,"
                 " along with server and member metadata, for support and debugging, and every such look is logged."
+                " If you play the economy, you get one wallet for every server: your Ð, sporks, streak and when you"
+                " last mined, yoinked or claimed, plus roulette bets for a week."
                 " Beyond that: per-server settings and prefixes."
             ),
             ui.TextDisplay(
                 "### How to delete"
                 "\n`stats off` (Manage Server) stops activity counts and deletes them, `report` asks for your own"
-                " counts to be deleted, and removing me from a server purges everything I stored for it."
+                " counts or wallet to be deleted, and removing me from a server purges everything I stored for it"
+                " except wallets, which aren't tied to one server."
             ),
             ui.TextDisplay(f"[Privacy Policy]({privacy_url}) • [Terms of Service]({terms_url})"),
             ui.Separator(),
