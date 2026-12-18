@@ -60,6 +60,41 @@ your DMs are closed (`HELP_PREFIX_MODE`, `HELP_DM_NOTE_SECONDS`,
 `HELP_TEMP_SECONDS` in `config.py`). `DASHBOARD_URL`, when set, adds a
 dashboard line for Manage Server members.
 
+## Economy
+
+Ð is play money. It has no real value, nothing sells it for real money, and it
+can't be cashed out. Wallets are global, so your Ð and sporks follow you to
+every server; `/top` ranks the people in the server you're in.
+
+- `/wallet` shows your Ð, rank, streak and sporks, and picks the one you hold.
+- `/mine` smacks a computer with your spork. No cooldown; better sporks pay
+  more and wear out, and one mine in 25 is a jackpot.
+- `/daily` pays once a day, a bit more for every day in a row.
+- `/market` is the Spork Exchange. Prices move every 10 minutes, with a little
+  of real Dogecoin's day mixed in. Selling costs 5%.
+- `/forge` melts three sporks of one tier and a fee into a shot at the next
+  one. A failed forge leaves a foon, a knork or a spoon. The Superior Spork
+  only comes out of the forge.
+- `/pay` sends Ð with a 2% tax.
+- `/yoink` tries to steal someone's Ð. Get caught and you pay them a fine and
+  sit in the Drawer for two minutes.
+
+Cards are public and their buttons edit the same message. Banners are Pillow
+GIFs drawn in code with the OFL fonts in `assets/fonts/`, rendered off the
+event loop.
+
+## Spork Royale
+
+`/roulette` opens a European roulette table in the channel, one per channel.
+Betting runs 45 seconds: **Bet** opens your slip, where you pick a chip, then
+tap an outside bet or type numbers. Bets come out of your wallet when placed
+and pay 35/17/11/8/5/2/2/1.
+
+Every spin is provably fair. The table shows the sha256 of a secret seed when
+the round opens; the result is HMAC-SHA256 of that seed and the round, and
+the seed is revealed after the spin so **Verify** can check both. A round cut
+off by a restart refunds every bet.
+
 ## Internal API
 
 The dashboard at `sprok.umbleh.dev` talks to the bot over a small aiohttp
