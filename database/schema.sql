@@ -166,3 +166,39 @@ CREATE TABLE IF NOT EXISTS dev_audit (
 );
 
 CREATE INDEX IF NOT EXISTS dev_audit_at_idx ON dev_audit (at DESC);
+
+-- tier holds a spork tier or a cursed forge result; durability is null for what never breaks
+CREATE TABLE IF NOT EXISTS economy_sporks (
+    id bigserial PRIMARY KEY,
+    user_id bigint NOT NULL,
+    tier text NOT NULL,
+    durability integer,
+    acquired_at timestamptz NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS economy_sporks_owner_idx ON economy_sporks (user_id);
+
+-- one wallet per person, shared by every server
+CREATE TABLE IF NOT EXISTS economy_wallets (
+    user_id bigint PRIMARY KEY,
+    balance bigint NOT NULL CHECK (balance >= 0),
+    equipped_id bigint REFERENCES economy_sporks (id) ON DELETE SET NULL,
+    daily_streak integer NOT NULL DEFAULT 0,
+    daily_on date,
+    mined_at timestamptz,
+    drawer_until timestamptz,
+    yoinked_at timestamptz,
+    yoink_tried_at timestamptz,
+    created_at timestamptz NOT NULL
+);
+
+-- the Spork Exchange: one row per tick, shared by every server
+CREATE TABLE IF NOT EXISTS economy_ticks (
+    tick integer PRIMARY KEY,
+    at timestamptz NOT NULL,
+    prices jsonb NOT NULL,
+    event text,
+    event_tier text,
+    event_percent integer,
+    doge_change real
+);
