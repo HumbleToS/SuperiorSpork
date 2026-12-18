@@ -287,7 +287,7 @@ def find_member(guild: discord.Guild, text: str) -> discord.Member | None:
 
 
 class Someone(app_commands.Transformer):
-    # the slash side keeps discord's user picker; the prefix side also takes part of a name, like "spk bal 2oox"
+    # the slash side keeps discord's user picker; the prefix side also takes part of a name, like "spk bal sam"
     @property
     def type(self) -> discord.AppCommandOptionType:
         return discord.AppCommandOptionType.user
