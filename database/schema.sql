@@ -189,6 +189,9 @@ CREATE TABLE IF NOT EXISTS economy_wallets (
     drawer_until timestamptz,
     yoinked_at timestamptz,
     yoink_tried_at timestamptz,
+    searched_at timestamptz,
+    hacked_at timestamptz,
+    begged_at timestamptz,
     created_at timestamptz NOT NULL
 );
 

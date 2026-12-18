@@ -84,7 +84,7 @@ PC = (1040, 200)
 SCREEN_BOX = (20, 18, 200, 124)
 ICON_SIZE = 128
 ICONS: tuple[str, ...] = (
-    "doge", "mine", "daily", "market", "forge", "top", "yoink",
+    "doge", "mine", "daily", "market", "forge", "top", "yoink", "search", "hack", "beg", "lore",
     "spork_plastic", "spork_bamboo", "spork_stainless", "spork_titanium", "spork_gold", "spork_superior",
     "spork_umbleh", "spork_foon", "spork_knork", "spork_spoon",
 )  # fmt: skip
@@ -343,7 +343,8 @@ def write(
     frame: Image.Image, at: tuple[float, float], text: str, kind: str, size: int, colour: RGB, scale: float = 1
 ) -> None:
     # anchored at the left of the baseline, and grown from the left edge when scaled
-    if scale <= 0 or not text:
+    # an ease that lands a hair above zero would otherwise leave a one-pixel speck
+    if scale < 0.05 or not text:
         return
     sprite, (left, top, _, bottom) = text_sprite(text, kind, size, colour)
     if scale != 1:
@@ -509,6 +510,38 @@ def candles() -> Image.Image:
         x = 6 + index * 27
         pen.rect((x + 7, max(0, top - 8), x + 11, min(112, bottom + 8)), solid(colour), radius=2)
         pen.rect((x, top, x + 18, bottom), solid(colour), radius=3)
+    return pen.done()
+
+
+@functools.cache
+def magnifier() -> Image.Image:
+    pen = Pen(150, 150)
+    pen.polygon([(78, 90), (90, 78), (148, 136), (136, 148)], solid(GOLD_DARK))
+    pen.ellipse((0, 0, 104, 104), solid(STEEL))
+    pen.ellipse((10, 10, 94, 94), solid(mix(SCREEN_LIGHT, CREAM, 0.35)))
+    pen.ellipse((24, 20, 44, 40), solid(CREAM))
+    return pen.done()
+
+
+@functools.lru_cache(maxsize=4)
+def terminal(width: int, height: int) -> Image.Image:
+    pen = Pen(width, height)
+    pen.rect((0, 0, width, height), solid(STEEL_DARK), radius=12)
+    pen.rect((6, 28, width - 6, height - 6), solid(BLACK), radius=8)
+    for index, colour in enumerate((DOWN, GOLD, UP)):
+        pen.ellipse((14 + index * 20, 8, 26 + index * 20, 20), solid(colour))
+    return pen.done()
+
+
+@functools.cache
+def book() -> Image.Image:
+    pen = Pen(150, 110)
+    pen.rect((0, 10, 150, 110), solid(GOLD_DARK), radius=8)
+    pen.polygon([(8, 4), (73, 14), (73, 100), (8, 92)], solid(CREAM))
+    pen.polygon([(142, 4), (77, 14), (77, 100), (142, 92)], solid(CREAM))
+    for y in (30, 44, 58, 72):
+        pen.rect((18, y, 62, y + 4), solid(STEEL), radius=2)
+        pen.rect((88, y, 132, y + 4), solid(STEEL), radius=2)
     return pen.done()
 
 
@@ -946,6 +979,136 @@ def pay(amount: int, tax: int) -> Banner:
     return still(frame)
 
 
+def search(amount: int, busted: bool, found: str | None, spot: str) -> Banner:
+    base = plate("Search", spot)
+    lens = magnifier()
+    item = utensil(found, 220) if found else None
+    ground = 236
+
+    def draw(t: float) -> Image.Image:
+        frame = base.copy()
+        if t < 0.5:
+            sweep = span(t, 0.0, 0.5)
+            put(frame, lens, (700 + 400 * ease_in_out(sweep), 150 - 50 * math.sin(sweep * math.tau)))
+            return frame
+        for index in range(3):
+            local = span(t, 0.5 + index * 0.05, 0.9 + index * 0.03)
+            if 0 < local < 1:
+                reach = (index - 1) * 80
+                y = 130 + 200 * ease_in(local) if busted else ground - 230 * local + 200 * local * local
+                put(frame, flipped(coin(44), local * 3 * math.pi), (STAGE_X + reach * local, y))
+        if item is not None:
+            rise = ease_back(span(t, 0.5, 0.75))
+            put(frame, item, (STAGE_X, ground - 100 * rise))
+            shimmer(frame, item, (STAGE_X, ground - 100 * rise), span(t, 0.75, 1.0))
+        if busted:
+            smoke(frame, (STAGE_X, 180), span(t, 0.5, 0.9))
+        put(frame, lens, (STAGE_X + 90, 120))
+        sign, colour = ("-", DOWN) if busted else ("+", GOLD_LIGHT)
+        big(frame, f"{sign}Ð{amount:,}", colour, ease_back(span(t, 0.55, 0.75)))
+        return frame
+
+    return reveal(draw)
+
+
+HACK_LINES = ("$ ping target", "$ brute --spork", "$ pull --doge")
+
+
+def hack(amount: int, success: bool, target: str) -> Banner:
+    base = plate("Hack", target)
+    window = terminal(500, 236)
+    left, top = 660, 34
+    base.paste(window, (left, top), window)
+    stamp, colour = ("ACCESS GRANTED", UP) if success else ("TRACED", DOWN)
+
+    def draw(t: float) -> Image.Image:
+        frame = base.copy()
+        typed = span(t, 0.0, 0.45) * sum(len(line) for line in HACK_LINES)
+        for index, line in enumerate(HACK_LINES):
+            shown = line[: max(0, round(typed))]
+            typed -= len(line)
+            write(frame, (left + 24, top + 66 + index * 34), shown, "text", 24, UP)
+        progress = span(t, 0.45, 0.7)
+        if progress > 0:
+            ImageDraw.Draw(frame).rectangle((left + 24, top + 170, left + 24 + round(452 * progress), top + 186), fill=UP)
+        if t >= 0.7 and (success or int(t * 12) % 2 == 0):
+            write_centred(frame, (left + 250, top + 208), stamp, "display", 26, colour)
+        sign, big_colour = ("+", GOLD_LIGHT) if success else ("-", DOWN)
+        big(frame, f"{sign}Ð{amount:,}", big_colour, ease_back(span(t, 0.72, 0.9)))
+        return frame
+
+    return reveal(draw)
+
+
+def beg(amount: int, found: str | None, giver: str) -> Banner:
+    base = plate("Beg", f"Asked {giver}")
+    hand_open = glove(closed=False).rotate(180)
+    hand_closed = glove(closed=True).rotate(180)
+    drops = [utensil(found, 160).rotate(80, resample=Image.Resampling.BICUBIC, expand=True)] if found else []
+    if not found and amount:
+        drops = [coin(56)] * (1 + (amount >= 500) + (amount >= 1_000))
+    palm = 190
+
+    def draw(t: float) -> Image.Image:
+        frame = base.copy()
+        falls = [span(t, 0.1 + index * 0.12, 0.45 + index * 0.12) for index in range(len(drops))]
+        caught = bool(falls) and falls[-1] >= 1
+        y = palm + (0 if drops else 30 * ease_out(span(t, 0.5, 0.8)))
+        ImageDraw.Draw(frame).rectangle((STAGE_X - 32, y + 60, STAGE_X + 32, HEIGHT - 14), fill=BLACK)
+        put(frame, hand_closed if caught else hand_open, (STAGE_X, y))
+        for index, (sprite, fall) in enumerate(zip(drops, falls, strict=True)):
+            # coins vanish into the closed hand; a spork stays in it
+            if 0 < fall < 1 or (found and fall >= 1):
+                put(frame, sprite, (STAGE_X + (index - 1) * 14, -60 + (y - 50 + 60) * ease_bounce(fall)))
+        if found:
+            text, colour = utensil_name(found).upper(), GOLD_LIGHT
+        elif amount:
+            text, colour = f"+Ð{amount:,}", GOLD_LIGHT
+        else:
+            text, colour = "NOTHING", CREAM_DIM
+        big(frame, text, colour, ease_back(span(t, 0.55, 0.75)))
+        return frame
+
+    return reveal(draw)
+
+
+def lore(key: str, title: str, sub: str, locked: bool) -> Banner:
+    frame = plate("Spork Codex", sub).copy()
+    big(frame, title.upper(), CREAM_DIM if locked else CREAM)
+    centre = (STAGE_X, 150)
+    if key in ITEM_COLOURS:
+        if locked:
+            put(frame, silhouette(key, 340, SCREEN_LIGHT, 10), centre)
+            write_centred(frame, centre, "?", "big", 120, CREAM_DIM)
+        else:
+            put(frame, glow(300, RED if key == "umbleh" else GOLD), centre)
+            put(frame, utensil(key, 340).rotate(10, resample=Image.Resampling.BICUBIC, expand=True), centre)
+    elif key == "drawer":
+        put(frame, utensil("foon", 220).rotate(30, resample=Image.Resampling.BICUBIC, expand=True), (STAGE_X, 160))
+        cage(frame, 26)
+    elif key == "doge":
+        put(frame, glow(300, GOLD), centre)
+        put(frame, coin(170), centre)
+    elif key == "treasury":
+        put(frame, scaled(stack(), 2.0), centre)
+    elif key == "exchange":
+        put(frame, scaled(candles(), 1.8), centre)
+    elif key == "monsieur":
+        put(frame, utensil("stainless", 260).rotate(90, resample=Image.Resampling.BICUBIC, expand=True), centre)
+        tie = ImageDraw.Draw(frame)
+        knot = (STAGE_X, 112)
+        tie.polygon([knot, (knot[0] - 34, knot[1] - 18), (knot[0] - 34, knot[1] + 18)], fill=RED)
+        tie.polygon([knot, (knot[0] + 34, knot[1] - 18), (knot[0] + 34, knot[1] + 18)], fill=RED)
+        tie.ellipse((knot[0] - 9, knot[1] - 9, knot[0] + 9, knot[1] + 9), fill=RED)
+    return still(frame)
+
+
+def prompt() -> Image.Image:
+    image = terminal(124, 100).copy()
+    write_centred(image, (62, 64), ">_", "display", 36, UP)
+    return image
+
+
 def icon(name: str) -> bytes:
     # a square png for the bot's own emoji of this name
     if name.startswith("spork_"):
@@ -959,6 +1122,10 @@ def icon(name: str) -> bytes:
             "forge": lambda: scaled(crucible(), 0.55),
             "top": lambda: scaled(crown(), 2),
             "yoink": lambda: scaled(glove(closed=False), 0.8),
+            "search": lambda: scaled(magnifier(), 0.8),
+            "hack": prompt,
+            "beg": lambda: scaled(glove(closed=False).rotate(180), 0.8),
+            "lore": book,
         }
         sprite = sprites[name]()
     image = Image.new("RGBA", (ICON_SIZE, ICON_SIZE), CLEAR)
@@ -980,6 +1147,8 @@ def warm() -> None:
     stack()
     flame()
     glow()
+    magnifier()
+    terminal(500, 236)
 
 
 _cache: dict[tuple[object, ...], Banner] = {}

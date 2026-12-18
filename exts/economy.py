@@ -17,12 +17,15 @@ from discord.ext import commands, tasks
 from .utils import banners
 from .utils.cache import TTLCache
 from .utils.economy import (
+    BegResult,
     DailyResult,
     EconomyError,
     EconomyStore,
     ForgeResult,
+    HackResult,
     MineResult,
     PayResult,
+    SearchResult,
     Spork,
     Tick,
     TradeResult,
@@ -34,11 +37,23 @@ from .utils.economy import (
     next_rank,
     next_tick,
     rank_title,
+    search_spots,
     sell_value,
     sparkline,
 )
 from .utils.emojis import EMOTES, emote, lead
-from .utils.flavor import Flavor, refusal, refusal_text
+from .utils.flavor import (
+    BEG_GIVERS,
+    HACK_TARGETS,
+    LORE,
+    LORE_LOCKED,
+    LORE_SECRET,
+    SEARCH_SPOTS,
+    Flavor,
+    Lore,
+    refusal,
+    refusal_text,
+)
 from .utils.layouts import SporkLayout
 from .utils.time import ts
 from .utils.tuning import (
@@ -86,12 +101,32 @@ LABELS = {
     "market": "Market",
     "forge": "Forge",
     "top": "Leaderboard",
+    "search": "Search",
+    "hack": "Hack",
+    "beg": "Beg",
+    "lore": "Lore",
     "buy": "Buy",
     "sell": "Sell",
     "sellall": "Sell spares",
 }
-PAGES = ("wallet", "mine", "daily", "market", "forge", "top")
-ICONS = {"wallet": "doge", "mine": "mine", "daily": "daily", "market": "market", "forge": "forge", "top": "top"}
+PAGES = ("wallet", "mine", "daily", "search", "hack", "beg", "market", "forge", "top", "lore")
+ICONS = {
+    "wallet": "doge",
+    "mine": "mine",
+    "daily": "daily",
+    "search": "search",
+    "hack": "hack",
+    "beg": "beg",
+    "market": "market",
+    "forge": "forge",
+    "top": "top",
+    "lore": "lore",
+}
+LORE_ICONS = {"drawer": "lore", "doge": "doge", "treasury": "doge", "exchange": "market", "monsieur": "spork_stainless"}
+LORE_CHOICES = [
+    app_commands.Choice(name=LORE_LOCKED.title if key == LORE_SECRET else entry.title, value=key)
+    for key, entry in LORE.items()
+]
 STYLES = {
     "primary": discord.ButtonStyle.primary,
     "green": discord.ButtonStyle.success,
@@ -196,6 +231,77 @@ class GoSelect(ui.DynamicItem[ui.Select[Any]], template=r"spork:go:(?P<owner>\d+
             await cog.press(interaction, picked, "")
 
 
+class LoreSelect(ui.DynamicItem[ui.Select[Any]], template=r"spork:lore:(?P<owner>\d+)"):
+    def __init__(self, owner: int, here: str = "", unlocked: bool = False) -> None:
+        options: list[discord.SelectOption] = []
+        for key, entry in LORE.items():
+            hidden = key == LORE_SECRET and not unlocked
+            options.append(
+                discord.SelectOption(
+                    label=LORE_LOCKED.title if hidden else entry.title,
+                    value=key,
+                    emoji=None if hidden else emote(lore_icon(key)),
+                    default=key == here,
+                )
+            )
+        super().__init__(ui.Select(placeholder="Read about…", options=options, custom_id=f"spork:lore:{owner}"))
+        self.owner = owner
+
+    @classmethod
+    async def from_custom_id(
+        cls, interaction: discord.Interaction, item: ui.Item[Any], match: re.Match[str], /
+    ) -> LoreSelect:
+        return cls(int(match["owner"]))
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        return await owns(interaction, self.owner)
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        cog = economy(interaction)
+        picked = self.item.values[0] if self.item.values else ""
+        if cog is not None and picked in LORE:
+            await cog.press(interaction, "lore", picked)
+
+
+MATCHES: tuple[Callable[[str, str], bool], ...] = (
+    lambda name, wanted: name == wanted,
+    lambda name, wanted: name.startswith(wanted),
+    lambda name, wanted: wanted in name,
+)
+
+
+def find_member(guild: discord.Guild, text: str) -> discord.Member | None:
+    wanted = text.strip().removeprefix("@").casefold()
+    if not wanted:
+        return None
+    people = [member for member in guild.members if not member.bot]
+    for matches in MATCHES:
+        found = [
+            member
+            for member in people
+            if any(matches(name.casefold(), wanted) for name in (member.name, member.display_name, member.global_name or ""))
+        ]
+        if found:
+            return min(found, key=lambda member: len(member.display_name))
+    return None
+
+
+class Someone(app_commands.Transformer):
+    # the slash side keeps discord's user picker; the prefix side also takes part of a name, like "spk bal 2oox"
+    @property
+    def type(self) -> discord.AppCommandOptionType:
+        return discord.AppCommandOptionType.user
+
+    async def transform(self, interaction: discord.Interaction, value: Any, /) -> discord.Member:
+        if not isinstance(value, discord.Member):
+            raise app_commands.TransformerError(value, self.type, self)
+        return value
+
+    async def convert(self, ctx: commands.Context[Any], argument: str) -> discord.Member:
+        found = find_member(ctx.guild, argument) if ctx.guild is not None else None
+        return found or await commands.MemberConverter().convert(ctx, argument)
+
+
 def button(
     owner: int,
     action: str,
@@ -289,6 +395,28 @@ def streak_alive(wallet: Wallet, today: datetime.date) -> bool:
     return wallet.daily_on is not None and wallet.daily_on >= today - datetime.timedelta(days=1)
 
 
+def lore_icon(key: str) -> str:
+    return LORE_ICONS.get(key, icon_for(key))
+
+
+def lore_tag(key: str, entry: Lore, locked: bool) -> str:
+    if locked:
+        return "Locked"
+    tier = TIER_BY_KEY.get(key)
+    if tier is not None:
+        lasts = f"Lasts {plural(tier.durability):mine}" if tier.durability else "Never breaks"
+        return f"Mines x{tier.multiplier:g} · {lasts}"
+    if key in CURSED_BY_KEY:
+        return "Cursed"
+    return entry.tag
+
+
+def lore_key(text: str) -> str | None:
+    wanted = text.strip().casefold()
+    exact = next((key for key, entry in LORE.items() if wanted in (key, entry.title.casefold())), None)
+    return exact or next((key for key, entry in LORE.items() if wanted in entry.title.casefold()), None)
+
+
 class Economy(commands.Cog, description="Ð, sporks and the Spork Exchange. It's all fake money"):
     def __init__(self, bot: SporkBot) -> None:
         self.bot = bot
@@ -302,13 +430,13 @@ class Economy(commands.Cog, description="Ð, sporks and the Spork Exchange. It's
         self._emotes: asyncio.Task[None] | None = None
 
     async def cog_load(self) -> None:
-        self.bot.add_dynamic_items(EconomyButton, EquipSelect, GoSelect)
+        self.bot.add_dynamic_items(EconomyButton, EquipSelect, GoSelect, LoreSelect)
         self.tick.start()
         self._emotes = asyncio.create_task(self.load_emotes())
         await asyncio.to_thread(banners.warm)
 
     async def cog_unload(self) -> None:
-        self.bot.remove_dynamic_items(EconomyButton, EquipSelect, GoSelect)
+        self.bot.remove_dynamic_items(EconomyButton, EquipSelect, GoSelect, LoreSelect)
         self.tick.cancel()
         if self._emotes is not None:
             self._emotes.cancel()
@@ -425,6 +553,16 @@ class Economy(commands.Cog, description="Ð, sporks and the Spork Exchange. It's
             await self.do_wallet(interaction, member, member)
         elif action == "top":
             await self.do_top(interaction, member)
+        elif action == "search" and arg in SEARCH_SPOTS:
+            await self.do_search(interaction, member, arg)
+        elif action == "search":
+            await self.do_search_menu(interaction, member)
+        elif action == "hack":
+            await self.do_hack(interaction, member)
+        elif action == "beg":
+            await self.do_beg(interaction, member)
+        elif action == "lore":
+            await self.do_lore(interaction, member, arg if arg in LORE else "drawer")
         elif action == "forge" and arg in RECIPE_BY_TIER:
             await self.do_forge(interaction, member, arg)
         elif action == "forge":
@@ -696,7 +834,7 @@ class Economy(commands.Cog, description="Ð, sporks and the Spork Exchange. It's
 
         async def run() -> list[tuple[int, int]]:
             people = [found.id for found in guild.members if not found.bot]
-            board = await self.store.leaderboard(people, self.prices(), TOP_SIZE)
+            board = await self.store.leaderboard(people, TOP_SIZE)
             if not board:
                 raise EconomyError("no_board")
             return board
@@ -706,7 +844,7 @@ class Economy(commands.Cog, description="Ð, sporks and the Spork Exchange. It's
             for user_id, _ in board[:3]:
                 found = guild.get_member(user_id)
                 names.append(banners.safe_name(found.display_name, found.name) if found else "someone")
-            lines = [f"{place}. <@{user_id}> · {doge(worth)}" for place, (user_id, worth) in enumerate(board, 1)]
+            lines = [f"{place}. <@{user_id}> · {doge(balance)}" for place, (user_id, balance) in enumerate(board, 1)]
             banner = await banners.build(banners.top, tuple(names))
             return card(
                 banner,
@@ -717,11 +855,97 @@ class Economy(commands.Cog, description="Ð, sporks and the Spork Exchange. It's
 
         await self.act(target, run, build)
 
-    @commands.hybrid_command()
+    async def do_search_menu(self, target: Target, member: discord.Member) -> None:
+        async def run() -> list[str]:
+            return search_spots(self.rng)
+
+        async def build(spots: list[str]) -> Reply:
+            primary = discord.ButtonStyle.primary
+            picks = [EconomyButton(member.id, "search", key, label=SEARCH_SPOTS[key][0], style=primary) for key in spots]
+            return card(None, ui.TextDisplay("### Where do you look?"), row(*picks), nav(member.id, "search"))
+
+        await self.act(target, run, build)
+
+    async def do_search(self, target: Target, member: discord.Member, spot: str) -> None:
+        label, place = SEARCH_SPOTS[spot]
+
+        async def run() -> SearchResult:
+            return await self.store.search(member.id, discord.utils.utcnow(), self.rng)
+
+        async def build(result: SearchResult) -> Reply:
+            amount = doge(result.amount)
+            found = result.found
+            if result.busted:
+                line = self.flavor.line("search_bust", member.id, place=place, amount=amount)
+            elif found is not None:
+                line = self.flavor.line("search_find", member.id, place=place, amount=amount, item=found.name)
+            else:
+                line = self.flavor.line("search", member.id, place=place, amount=amount)
+            banner = await banners.build(banners.search, result.amount, result.busted, found.kind if found else None, label)
+            again = button(member.id, "search", label="Search again", style="primary")
+            text = ui.TextDisplay(f"{line}\n-# {lead('doge', doge(result.balance))}")
+            return card(banner, text, row(again), nav(member.id, "search"))
+
+        await self.act(target, run, build)
+
+    async def do_hack(self, target: Target, member: discord.Member) -> None:
+        mark = self.rng.choice(HACK_TARGETS)
+
+        async def run() -> HackResult:
+            return await self.store.hack(member.id, discord.utils.utcnow(), self.rng)
+
+        async def build(result: HackResult) -> Reply:
+            pool = "hack_win" if result.success else "hack_fail"
+            line = self.flavor.line(pool, member.id, target=mark, amount=doge(result.amount))
+            banner = await banners.build(banners.hack, result.amount, result.success, mark)
+            again = button(member.id, "hack", label="Hack again", style="primary")
+            text = ui.TextDisplay(f"{line}\n-# {lead('doge', doge(result.balance))}")
+            return card(banner, text, row(again), nav(member.id, "hack"))
+
+        await self.act(target, run, build)
+
+    async def do_beg(self, target: Target, member: discord.Member) -> None:
+        giver = self.rng.choice(BEG_GIVERS)
+
+        async def run() -> BegResult:
+            return await self.store.beg(member.id, discord.utils.utcnow(), self.rng)
+
+        async def build(result: BegResult) -> Reply:
+            found = result.found
+            if found is not None:
+                line = self.flavor.line("beg_spork", member.id, giver=giver, item=found.name)
+            elif result.amount:
+                line = self.flavor.line("beg_win", member.id, giver=giver, amount=doge(result.amount))
+            else:
+                line = self.flavor.line("beg_no", member.id, giver=giver)
+            banner = await banners.build(banners.beg, result.amount, found.kind if found else None, giver)
+            again = button(member.id, "beg", label="Beg again", style="primary")
+            text = ui.TextDisplay(f"{line}\n-# {lead('doge', doge(result.balance))}")
+            return card(banner, text, row(again), nav(member.id, "beg"))
+
+        await self.act(target, run, build)
+
+    async def do_lore(self, target: Target, member: discord.Member, key: str) -> None:
+        async def run() -> bool:
+            wallet = await self.store.wallet(member.id, discord.utils.utcnow())
+            return wallet is not None and any(spork.kind == LORE_SECRET for spork in wallet.sporks)
+
+        async def build(unlocked: bool) -> Reply:
+            locked = key == LORE_SECRET and not unlocked
+            entry = LORE_LOCKED if locked else LORE[key]
+            banner = await banners.build(banners.lore, key, entry.title, lore_tag(key, entry, locked), locked)
+            text = ui.TextDisplay(f"### {entry.title}\n{entry.text}")
+            return card(banner, text, row(LoreSelect(member.id, key, unlocked)), nav(member.id, "lore"))
+
+        await self.act(target, run, build)
+
+    @commands.hybrid_command(aliases=["bal", "balance"])
     @commands.guild_only()
     @commands.cooldown(1, COMMAND_COOLDOWN, commands.BucketType.user)
     @app_commands.describe(user="Whose wallet to see, defaults to yours")
-    async def wallet(self, ctx: GuildContext, *, user: discord.Member | None = None) -> None:
+    async def wallet(
+        self, ctx: GuildContext, *, user: app_commands.Transform[discord.Member, Someone] | None = None
+    ) -> None:
         """Shows your Ð, rank and sporks
 
         Parameters
@@ -729,6 +953,9 @@ class Economy(commands.Cog, description="Ð, sporks and the Spork Exchange. It's
         user : discord.Member | None, optional
             Whose wallet to see, defaults to yours
         """
+        if user is None and ctx.interaction is None and ctx.current_argument:
+            # an optional member that doesn't match falls through to None instead of failing
+            raise commands.MemberNotFound(ctx.current_argument)
         member = user or ctx.author
         if member.bot:
             await self.deny(ctx, refusal("bot"))
@@ -783,7 +1010,7 @@ class Economy(commands.Cog, description="Ð, sporks and the Spork Exchange. It's
     @commands.guild_only()
     @commands.cooldown(1, COMMAND_COOLDOWN, commands.BucketType.user)
     @app_commands.describe(user="Who gets the Ð", amount="How much to send")
-    async def pay(self, ctx: GuildContext, user: discord.Member, amount: int) -> None:
+    async def pay(self, ctx: GuildContext, user: app_commands.Transform[discord.Member, Someone], amount: int) -> None:
         """Sends Ð to someone, minus a 2% tax
 
         Parameters
@@ -811,7 +1038,7 @@ class Economy(commands.Cog, description="Ð, sporks and the Spork Exchange. It's
     @commands.guild_only()
     @commands.cooldown(1, COMMAND_COOLDOWN, commands.BucketType.user)
     @app_commands.describe(user="Who to steal from")
-    async def yoink(self, ctx: GuildContext, user: discord.Member) -> None:
+    async def yoink(self, ctx: GuildContext, user: app_commands.Transform[discord.Member, Someone]) -> None:
         """Tries to steal Ð from someone, and you pay them if you get caught
 
         Parameters
@@ -847,6 +1074,50 @@ class Economy(commands.Cog, description="Ð, sporks and the Spork Exchange. It's
     async def top(self, ctx: GuildContext) -> None:
         """Shows the richest people here"""
         await self.do_top(ctx, ctx.author)
+
+    @commands.hybrid_command()
+    @commands.guild_only()
+    @commands.cooldown(1, COMMAND_COOLDOWN, commands.BucketType.user)
+    async def search(self, ctx: GuildContext) -> None:
+        """Looks somewhere for Ð, and sometimes a spork"""
+        await self.do_search_menu(ctx, ctx.author)
+
+    @commands.hybrid_command()
+    @commands.guild_only()
+    @commands.cooldown(1, COMMAND_COOLDOWN, commands.BucketType.user)
+    async def hack(self, ctx: GuildContext) -> None:
+        """Hacks a computer for Ð, and you pay a fine if you get traced"""
+        await self.do_hack(ctx, ctx.author)
+
+    @commands.hybrid_command()
+    @commands.guild_only()
+    @commands.cooldown(1, COMMAND_COOLDOWN, commands.BucketType.user)
+    async def beg(self, ctx: GuildContext) -> None:
+        """Asks around for spare Ð"""
+        await self.do_beg(ctx, ctx.author)
+
+    @commands.hybrid_command()
+    @commands.guild_only()
+    @commands.cooldown(1, COMMAND_COOLDOWN, commands.BucketType.user)
+    @app_commands.describe(entry="What to read about")
+    async def lore(self, ctx: GuildContext, *, entry: str | None = None) -> None:
+        """Reads up on the Drawer, its money and its sporks
+
+        Parameters
+        ----------
+        entry : str | None, optional
+            What to read about
+        """
+        key = lore_key(entry) if entry and entry.strip() else "drawer"
+        if key is None:
+            await self.deny(ctx, refusal("no_lore"))
+            return
+        await self.do_lore(ctx, ctx.author, key)
+
+    @lore.autocomplete("entry")
+    async def lore_entry(self, interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
+        typed = current.casefold()
+        return [choice for choice in LORE_CHOICES if typed in choice.name.casefold()][:25]
 
 
 async def setup(bot: SporkBot) -> None:

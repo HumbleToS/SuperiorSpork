@@ -104,6 +104,31 @@ YOINK_COOLDOWN = datetime.timedelta(seconds=60)
 YOINK_SHIELD = datetime.timedelta(minutes=10)  # after being yoinked, nobody can yoink you
 DRAWER_TIME = datetime.timedelta(minutes=2)
 
+SEARCH_COOLDOWN = datetime.timedelta(seconds=20)
+SEARCH_CHOICES = 3
+SEARCH_RANGE = (750, 3_000)
+SEARCH_BUST = 0.08  # the odds a search costs Ð instead
+SEARCH_BUST_RANGE = (250, 1_500)
+# what a search can turn up on top of the Ð, and the odds of each
+SEARCH_FINDS: tuple[tuple[str, float], ...] = (
+    ("plastic", 0.08),
+    ("bamboo", 0.03),
+    ("foon", 0.02),
+    ("knork", 0.02),
+    ("spoon", 0.01),
+)
+
+HACK_COOLDOWN = datetime.timedelta(seconds=45)
+HACK_ODDS = 0.55
+HACK_RANGE = (2_500, 12_500)
+HACK_MIN = 1_000
+HACK_FINE_RANGE = (1_500, 6_000)
+
+BEG_COOLDOWN = datetime.timedelta(seconds=15)
+BEG_RANGE = (150, 1_250)
+BEG_NOTHING = 0.2
+BEG_SPORK = 0.04  # someone hands you a plastic spork instead
+
 TICK = datetime.timedelta(minutes=10)
 TICKS_SHOWN = 24
 TICKS_KEPT = 6 * 24 * 7

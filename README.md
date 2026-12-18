@@ -64,12 +64,19 @@ dashboard line for Manage Server members.
 
 Ð is play money. It has no real value, nothing sells it for real money, and it
 can't be cashed out. Wallets are global, so your Ð and sporks follow you to
-every server; `/top` ranks the people in the server you're in.
+every server; `/top` ranks the people in the server you're in by the Ð in
+their wallet.
 
-- `/wallet` shows your Ð, rank, streak and sporks, and picks the one you hold.
+- `/wallet` (or `bal`) shows your Ð, rank, streak and sporks, and picks the
+  one you hold. Prefix commands take part of a name, like `spk bal sam`.
 - `/mine` smacks a computer with your spork. No cooldown; better sporks pay
   more and wear out, and one mine in 25 is a jackpot.
 - `/daily` pays once a day, a bit more for every day in a row.
+- `/search` picks one of three spots to dig through. Usually Ð, sometimes a
+  spork, now and then a loss.
+- `/hack` pays big or gets you fined. Takes Ð1,000 in your wallet.
+- `/beg` asks someone for spare Ð. Sometimes they hand you a spork.
+- `/lore` is the Spork Codex: the Drawer, its money, and every spork.
 - `/market` is the Spork Exchange. Prices move every 10 minutes, with a little
   of real Dogecoin's day mixed in. Selling costs 5%.
 - `/forge` melts three sporks of one tier and a fee into a shot at the next

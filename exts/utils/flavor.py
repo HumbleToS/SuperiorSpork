@@ -182,6 +182,94 @@ POOLS: dict[str, Pool] = {
         "You reached for their wallet and grabbed a fine. {fine}, and {minutes} minutes in the Drawer.",
         "Into the Drawer for {minutes} minutes. It smells like old chopsticks. They got {fine} of yours.",
     ),
+    "search": pool(
+        "place amount",
+        "You checked {place} and found {amount}.",
+        "{amount} was hiding in {place}. Finders keepers.",
+        "You dug through {place}. {amount}, and it's only a little sticky.",
+        "There was {amount} in {place}. Nobody's going to miss it.",
+        "You turned {place} upside down and {amount} fell out.",
+        "{amount} from {place}. A spoon would've given up.",
+        "Somebody left {amount} in {place}. Their loss.",
+        "Much search. Very {amount}. Wow.",
+    ),
+    "search_find": pool(
+        "place amount item",
+        "You found {amount} in {place}, plus a {item}.",
+        "There was a {item} in {place}. And {amount}. Good haul.",
+        "{amount} and a {item}, straight out of {place}.",
+        "You pulled a {item} out of {place}. It came with {amount}.",
+        "A {item} was hiding in {place} with {amount}. Both are yours now.",
+        "Found a {item} in {place}. And {amount}, because why not.",
+        "Score. A {item} and {amount} from {place}.",
+        "You checked {place}. {amount}, and a {item} staring back at you.",
+    ),
+    "search_bust": pool(
+        "place amount",
+        "You dropped {amount} in {place}. It's gone.",
+        "Something in {place} bit you. The vet bill was {amount}.",
+        "You got stuck in {place}. Getting you out cost {amount}.",
+        "Security caught you in {place}. {amount} fine.",
+        "You found nothing in {place} and lost {amount} looking. Classic.",
+        "A spoon was guarding {place}. It took {amount} off you.",
+        "You searched {place} and it searched you back. {amount} gone.",
+        "{amount} fell out of your pocket in {place}. It's not coming back.",
+    ),
+    "hack_win": pool(
+        "target amount",
+        "You hacked {target} and walked off with {amount}.",
+        "Access granted. {amount} out of {target}.",
+        'You guessed the password to {target}. It was "spork123". {amount}.',
+        "In and out of {target} in four seconds. {amount}.",
+        "Much hack. Very {amount}. Wow.",
+        "{amount} out of {target}. They should've used two-factor.",
+        "You typed really fast at {target} and {amount} came out.",
+        "You hit {target} with one weird trick. {amount}.",
+    ),
+    "hack_fail": pool(
+        "target amount",
+        "You got traced hacking {target}. The Spork Treasury fined you {amount}.",
+        "Access denied. Whoever owns {target} reported you, and that cost {amount}.",
+        "You tripped an alarm on {target}. {amount} fine.",
+        "The firewall on {target} was a spoon and you still lost. {amount}.",
+        "Wrong password three times. You got locked out of {target} and billed {amount}.",
+        "You hacked yourself by accident. {amount} gone.",
+        "Traced. The Treasury took {amount} and a screenshot.",
+        "{amount} fine for poking at {target}. Maybe stick to mining.",
+    ),
+    "beg_win": pool(
+        "giver amount",
+        "You asked {giver} for Ð. They gave you {amount}.",
+        "Out of pity, {giver} tossed you {amount}.",
+        "You begged {giver}. It worked. {amount}.",
+        "Fine, said {giver}, and handed over {amount}.",
+        "You got {amount} from {giver}. Don't spend it on spoons.",
+        "Much beg. Very {amount}. Wow.",
+        "You looked sad enough that {giver} paid {amount} to make it stop.",
+        "{amount}, courtesy of {giver}.",
+    ),
+    "beg_no": pool(
+        "giver",
+        "You asked {giver} for Ð. They said no.",
+        "Nope, said {giver}.",
+        "You begged {giver}. They pretended not to see you.",
+        "No luck with {giver}. Try mining. It's free.",
+        "You asked {giver} and got a lecture about budgeting instead.",
+        "Not today, said {giver}.",
+        "Turns out {giver} is broke too.",
+        "You asked {giver}. They offered you a spoon. You said no.",
+    ),
+    "beg_spork": pool(
+        "giver item",
+        "You asked {giver} for Ð and got a {item} instead. Fair.",
+        "No Ð, but {giver} handed you a {item}.",
+        "Out of Ð, said {giver}, and gave you a {item}.",
+        "You got a {item} from {giver}. It's still in the wrapper.",
+        "Take this, said {giver}. It's a {item}.",
+        "Here, said {giver}, handing you a {item} from a takeout bag.",
+        "A {item}, courtesy of {giver}. It's a start.",
+        "Instead of Ð, {giver} gave you a {item} and some advice.",
+    ),
     "pay": pool(
         "amount tax",
         "{amount} sent. {tax} went to the Spork Treasury. The Spork Treasury thanks you.",
@@ -325,6 +413,146 @@ MARKET_EVENTS: tuple[tuple[str, int, str], ...] = (
     ("superior", -1, "Someone finds a box of Superior Sporks in their nan's kitchen"),
 )
 
+# key, button label, how a line says it; keys go in custom ids, so letters only
+SEARCH_SPOTS: dict[str, tuple[str, str]] = {
+    "couch": ("Couch cushions", "the couch cushions"),
+    "server": ("Server room", "the server room"),
+    "dishwasher": ("Dishwasher", "the dishwasher"),
+    "junk": ("Junk drawer", "the junk drawer"),
+    "foodcourt": ("Food court", "the food court"),
+    "ewaste": ("E-waste bin", "the e-waste bin"),
+    "vending": ("Vending machine", "the vending machine"),
+    "cloud": ("The cloud", "the cloud"),
+    "mempool": ("The mempool", "the mempool"),
+    "lunchbox": ("A fork's lunchbox", "a fork's lunchbox"),
+    "glovebox": ("Glovebox", "the glovebox"),
+    "keyboard": ("Old keyboard", "an old keyboard"),
+}
+
+HACK_TARGETS: tuple[str, ...] = (
+    "a fork's crypto wallet",
+    "the Spoon Cartel's mainframe",
+    "a smart fridge",
+    "the cafeteria's card reader",
+    "a ladle's Dogecoin node",
+    "a chopstick's cloud backup",
+    "the whisk's email",
+    "a vending machine",
+    "the Fork Bank",
+    "a butter knife's bank account",
+)
+
+BEG_GIVERS: tuple[str, ...] = (
+    "Monsieur Spork",
+    "the Spork Treasury",
+    "a rich fork",
+    "a retired ladle",
+    "umbleh",
+    "a spoon with a guilty conscience",
+    "a passing knork",
+    "a gold-plated spork on a yacht",
+    "your nan's cutlery drawer",
+    "a chopstick who owes you one",
+)
+
+
+@dataclass(frozen=True)
+class Lore:
+    title: str
+    text: str
+    tag: str = ""  # under the title on the banner; sporks show their numbers instead
+
+
+LORE: dict[str, Lore] = {
+    "drawer": Lore(
+        "The Drawer",
+        "Every kitchen has one drawer where the utensils fight it out. Ours has been at war since the first spork"
+        " showed up and made everyone else look redundant. Forks call it an abomination. Spoons call it a threat."
+        " Sporks call it Tuesday. Get caught yoinking and you end up in the back of it with the twist ties.",
+        "Where it all happens",
+    ),
+    "doge": Lore(
+        "Ð",
+        "Ð started as a joke on the internet and ended up the only money a spork will take. You mine it by smacking"
+        " computers, because nobody in the Drawer read the docs. It's worth nothing outside the Drawer, which is"
+        " exactly why everyone wants more.",
+        "The money",
+    ),
+    "treasury": Lore(
+        "The Spork Treasury",
+        "The Treasury takes 2% of every payment and fines every hacker it traces. Nobody knows where it keeps the Ð."
+        " Rumor says it's a very large spoon. The Treasury says that's slander.",
+        "The taxman",
+    ),
+    "exchange": Lore(
+        "The Spork Exchange",
+        "Prices move every ten minutes on gossip, camping season and whatever real Dogecoin did today. Analysts have"
+        " tried to predict it. Analysts are mostly forks, so they keep missing.",
+        "The market",
+    ),
+    "monsieur": Lore(
+        "Monsieur Spork",
+        "The croupier at Spork Royale. Stainless, polished, a little smug. He's never explained why the zero pocket"
+        " is gold, and he trips over the same cable every time the bot restarts. He refunds everyone anyway. Class.",
+        "The croupier",
+    ),
+    "plastic": Lore(
+        "Plastic Spork",
+        "Born in a takeout bag, raised in a glovebox. It snaps if you look at it wrong, but every legend has to start"
+        " somewhere, and most of them start here.",
+    ),
+    "bamboo": Lore(
+        "Bamboo Spork",
+        "Grown, not made. It smells a little like a yoga studio and tells everyone it's compostable. The pandas have"
+        " filed several complaints.",
+    ),
+    "stainless": Lore(
+        "Stainless Spork",
+        "The working spork. Dishwasher safe, drawer tested, and it's seen things in the back of a cafeteria that no"
+        " utensil should see.",
+    ),
+    "titanium": Lore(
+        "Titanium Spork",
+        "Built for mountains, mostly used at desks. Weighs nothing, costs a lot, and won't shut up about the one time"
+        " it went camping.",
+    ),
+    "gold": Lore(
+        "Gold-Plated Spork",
+        "Gold on the outside, stainless on the inside, ego all the way through. Yachts buy these by the crate and"
+        " never once use them.",
+    ),
+    "superior": Lore(
+        "Superior Spork",
+        "Knife edge, spoon bowl, fork tines. The forge only makes one in about twenty-five tries and melts the rest"
+        " into regret. It never breaks, it never bends, and it knows it.",
+    ),
+    "umbleh": Lore(
+        "umbleh's Spork",
+        "umbleh forged it once, then hid the recipe inside the forge so nobody could copy it. It glows red near"
+        " computers. Hold it and nobody can yoink you, your yoinks never miss, and no hack ever gets traced.",
+    ),
+    "foon": Lore(
+        "Foon",
+        "Half fork, half spoon, all mistake. It's what the forge makes when it isn't paying attention. Don't throw it"
+        " out. You'll see.",
+    ),
+    "knork": Lore(
+        "Knork",
+        "A fork that wanted to be a knife and got about halfway. Useless at dinner. Weirdly important somewhere else.",
+    ),
+    "spoon": Lore(
+        "Spoon",
+        "The sworn enemy. No tines, no edge, no ambition. The forge spits one out when it's angry. Keep it anyway."
+        " Spoons know things they shouldn't.",
+    ),
+}
+LORE_SECRET = "umbleh"  # stays locked until you hold one
+LORE_LOCKED = Lore(
+    "???",
+    "Nobody's seen it in years. The spoon, the foon and the knork know where it is, and so does the Superior Spork."
+    " None of them are talking.",
+)
+
 REFUSALS: dict[str, str] = {
     "drawer": "You're in the Drawer. You get out {when}.",
     "broke": "Not enough Ð. You have {balance}.",
@@ -344,6 +572,11 @@ REFUSALS: dict[str, str] = {
     "yoink_poor": "You need {low} to yoink. Getting caught isn't free.",
     "yoink_broke": "They're broke. Nothing to yoink.",
     "yoink_umbleh": "They're holding umbleh's Spork. Nobody yoinks them.",
+    "search_wait": "You just looked. Search again {when}.",
+    "hack_wait": "Lie low. You can hack again {when}.",
+    "hack_poor": "You need {low} to hack. Getting traced isn't free.",
+    "beg_wait": "Give it a sec. You can beg again {when}.",
+    "no_lore": "Nothing in the Codex about that.",
     "spork_gone": "That spork isn't in your drawer anymore.",
     "not_buyable": "You can't buy that one. It has to be forged.",
     "not_sellable": "Nobody's buying that.",

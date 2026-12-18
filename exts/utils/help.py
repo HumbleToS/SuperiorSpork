@@ -154,6 +154,8 @@ def _placeholder(param: commands.Parameter) -> str:
         return str(max(int(low), 1) if isinstance(low, (int, float)) else 1)
     options = typing.get_args(annotation) if origin is not None else (annotation,)
     for option in options:
+        if isinstance(option, app_commands.Transformer) and option.type is discord.AppCommandOptionType.user:
+            return "@someone"
         if isinstance(option, type):
             if issubclass(option, (discord.Member, discord.User)):
                 return "@someone"

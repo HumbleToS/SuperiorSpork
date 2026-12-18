@@ -8,8 +8,12 @@ import math
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, cast
 
-from .flavor import MARKET_EVENTS
+from .flavor import MARKET_EVENTS, SEARCH_SPOTS
 from .tuning import (
+    BEG_COOLDOWN,
+    BEG_NOTHING,
+    BEG_RANGE,
+    BEG_SPORK,
     CURSED,
     CURSED_BY_KEY,
     DAILY_RANGE,
@@ -20,6 +24,11 @@ from .tuning import (
     EVENT_CHANCE,
     EVENT_PERCENT,
     FORGE_INPUTS,
+    HACK_COOLDOWN,
+    HACK_FINE_RANGE,
+    HACK_MIN,
+    HACK_ODDS,
+    HACK_RANGE,
     HANDS_YIELD,
     JACKPOT_ODDS,
     JACKPOT_TIMES,
@@ -30,6 +39,12 @@ from .tuning import (
     RANKS,
     RECIPE_BY_TIER,
     REVERSION,
+    SEARCH_BUST,
+    SEARCH_BUST_RANGE,
+    SEARCH_CHOICES,
+    SEARCH_COOLDOWN,
+    SEARCH_FINDS,
+    SEARCH_RANGE,
     SECRET_INPUTS,
     SECRET_RECIPE,
     SELL_FEE,
@@ -67,7 +82,7 @@ if TYPE_CHECKING:
 
 SPARK_BLOCKS = "▁▂▃▄▅▆▇█"
 TIER_ORDER: dict[str, int] = {tier.key: index for index, tier in enumerate(TIERS)}
-SUPERPOWERS = "umbleh"  # in hand, it can't be yoinked from and its yoinks never miss
+SUPERPOWERS = "umbleh"  # in hand, it can't be yoinked from, and its yoinks and hacks never miss
 Prices = dict[str, int]
 
 
@@ -222,6 +237,28 @@ class YoinkResult:
 
 
 @dataclass(frozen=True)
+class SearchResult:
+    amount: int  # what it paid, or what it cost when busted
+    busted: bool
+    found: Spork | None
+    balance: int
+
+
+@dataclass(frozen=True)
+class HackResult:
+    success: bool
+    amount: int  # what it paid, or the fine when traced
+    balance: int
+
+
+@dataclass(frozen=True)
+class BegResult:
+    amount: int  # zero when they said no
+    found: Spork | None
+    balance: int
+
+
+@dataclass(frozen=True)
 class MarketEvent:
     tier: str
     percent: int
@@ -348,6 +385,40 @@ def yoink_fine(balance: int) -> int:
 
 def yoink_take(balance: int, rng: random.Random) -> int:
     return max(1, min(balance, YOINK_TAKE_CAP, round(balance * rng.uniform(*YOINK_TAKE))))
+
+
+def search_spots(rng: random.Random) -> list[str]:
+    return rng.sample(list(SEARCH_SPOTS), SEARCH_CHOICES)
+
+
+def search_roll(balance: int, rng: random.Random) -> tuple[int, str | None]:
+    # (the change to the balance, negative on a bust; what turned up besides the Ð)
+    if balance > 0 and rng.random() < SEARCH_BUST:
+        return -min(balance, rng.randint(*SEARCH_BUST_RANGE)), None
+    amount = rng.randint(*SEARCH_RANGE)
+    roll = rng.random()
+    for kind, odds in SEARCH_FINDS:
+        if roll < odds:
+            return amount, kind
+        roll -= odds
+    return amount, None
+
+
+def hack_roll(balance: int, superpowers: bool, rng: random.Random) -> tuple[bool, int]:
+    # (whether it worked, what it paid or the fine when traced)
+    if superpowers or rng.random() < HACK_ODDS:
+        return True, rng.randint(*HACK_RANGE)
+    return False, min(balance, rng.randint(*HACK_FINE_RANGE))
+
+
+def beg_roll(rng: random.Random) -> tuple[int, bool]:
+    # (the Ð, whether a spork came instead)
+    roll = rng.random()
+    if roll < BEG_SPORK:
+        return 0, True
+    if roll < BEG_SPORK + BEG_NOTHING:
+        return 0, False
+    return rng.randint(*BEG_RANGE), False
 
 
 def spares(sporks: Iterable[Spork], equipped_id: int | None) -> list[Spork]:
@@ -477,6 +548,26 @@ def check_drawer(row: asyncpg.Record, now: datetime.datetime) -> None:
         raise EconomyError("drawer", when=row["drawer_until"])
 
 
+def check_wait(last: datetime.datetime | None, cooldown: datetime.timedelta, now: datetime.datetime, code: str) -> None:
+    if last is not None and last + cooldown > now:
+        raise EconomyError(code, when=last + cooldown)
+
+
+async def has_room(conn: Conn, user_id: int) -> bool:
+    held = await conn.fetchval("SELECT count(*) FROM economy_sporks WHERE user_id = $1", user_id)
+    return cast("int", held) < DRAWER_SIZE
+
+
+async def gift(conn: Conn, row: asyncpg.Record, kind: str, now: datetime.datetime) -> Spork | None:
+    # a spork that turned up for free, if the drawer has room; none in hand means it goes straight there
+    if not await has_room(conn, row["user_id"]):
+        return None
+    found = await add_spork(conn, row["user_id"], kind, now)
+    if row["equipped_id"] is None:
+        await equip_best(conn, row["user_id"])
+    return found
+
+
 class EconomyStore:
     def __init__(self, pool: asyncpg.Pool) -> None:
         self.pool = pool
@@ -540,6 +631,53 @@ class EconomyStore:
                 now,
             )
         return MineResult(amount, spork, snapped, jackpot, balance)
+
+    async def search(self, user_id: int, now: datetime.datetime, rng: random.Random) -> SearchResult:
+        async with wallet_locks.hold(user_id), self.pool.acquire() as conn, conn.transaction():
+            row = await open_wallet(conn, user_id, now)
+            check_drawer(row, now)
+            check_wait(row["searched_at"], SEARCH_COOLDOWN, now, "search_wait")
+            change, kind = search_roll(row["balance"], rng)
+            found = await gift(conn, row, kind, now) if kind is not None else None
+            balance = await conn.fetchval(
+                "UPDATE economy_wallets SET balance = balance + $2, searched_at = $3 WHERE user_id = $1 RETURNING balance",
+                user_id,
+                change,
+                now,
+            )
+        return SearchResult(abs(change), change < 0, found, balance)
+
+    async def hack(self, user_id: int, now: datetime.datetime, rng: random.Random) -> HackResult:
+        async with wallet_locks.hold(user_id), self.pool.acquire() as conn, conn.transaction():
+            row = await open_wallet(conn, user_id, now)
+            check_drawer(row, now)
+            check_wait(row["hacked_at"], HACK_COOLDOWN, now, "hack_wait")
+            if row["balance"] < HACK_MIN:
+                raise EconomyError("hack_poor", low=doge(HACK_MIN))
+            hacker = Wallet.from_row(row, await load_sporks(conn, user_id))
+            success, amount = hack_roll(row["balance"], hacker.superpowers, rng)
+            balance = await conn.fetchval(
+                "UPDATE economy_wallets SET balance = balance + $2, hacked_at = $3 WHERE user_id = $1 RETURNING balance",
+                user_id,
+                amount if success else -amount,
+                now,
+            )
+        return HackResult(success, amount, balance)
+
+    async def beg(self, user_id: int, now: datetime.datetime, rng: random.Random) -> BegResult:
+        async with wallet_locks.hold(user_id), self.pool.acquire() as conn, conn.transaction():
+            row = await open_wallet(conn, user_id, now)
+            check_drawer(row, now)
+            check_wait(row["begged_at"], BEG_COOLDOWN, now, "beg_wait")
+            amount, given = beg_roll(rng)
+            found = await gift(conn, row, STARTER_TIER, now) if given else None
+            balance = await conn.fetchval(
+                "UPDATE economy_wallets SET balance = balance + $2, begged_at = $3 WHERE user_id = $1 RETURNING balance",
+                user_id,
+                amount,
+                now,
+            )
+        return BegResult(amount, found, balance)
 
     async def equip(self, user_id: int, spork_id: int, now: datetime.datetime) -> Wallet:
         async with wallet_locks.hold(user_id), self.pool.acquire() as conn, conn.transaction():
@@ -688,8 +826,7 @@ class EconomyStore:
             rows = {user_id: await open_wallet(conn, user_id, now) for user_id in sorted((thief_id, target_id))}
             thief, target = rows[thief_id], rows[target_id]
             check_drawer(thief, now)
-            if thief["yoink_tried_at"] is not None and thief["yoink_tried_at"] + YOINK_COOLDOWN > now:
-                raise EconomyError("yoink_wait", when=thief["yoink_tried_at"] + YOINK_COOLDOWN)
+            check_wait(thief["yoink_tried_at"], YOINK_COOLDOWN, now, "yoink_wait")
             if target["drawer_until"] is not None and target["drawer_until"] > now:
                 raise EconomyError("yoink_drawer")
             if target["yoinked_at"] is not None and target["yoinked_at"] + YOINK_SHIELD > now:
@@ -723,22 +860,15 @@ class EconomyStore:
             await change_balance(conn, target_id, fine)
             return YoinkResult(False, fine, until, balance)
 
-    async def leaderboard(self, user_ids: Sequence[int], prices: Mapping[str, int], limit: int) -> list[tuple[int, int]]:
-        # (user id, net worth), richest first; sporks count at market price for the uses they have left
+    async def leaderboard(self, user_ids: Sequence[int], limit: int) -> list[tuple[int, int]]:
+        # (user id, balance), richest first
         rows = await self.pool.fetch(
-            "SELECT w.user_id, w.balance + coalesce(sum(CASE WHEN s.durability IS NULL OR p.durability IS NULL"
-            " THEN p.price ELSE p.price * s.durability / p.durability END), 0)::bigint AS net"
-            " FROM economy_wallets AS w"
-            " LEFT JOIN economy_sporks AS s ON s.user_id = w.user_id"
-            " LEFT JOIN unnest($2::text[], $3::bigint[], $4::integer[]) AS p (tier, price, durability) ON p.tier = s.tier"
-            " WHERE w.user_id = ANY($1::bigint[]) GROUP BY w.user_id, w.balance ORDER BY net DESC, w.user_id LIMIT $5",
+            "SELECT user_id, balance FROM economy_wallets WHERE user_id = ANY($1::bigint[])"
+            " ORDER BY balance DESC, user_id LIMIT $2",
             list(user_ids),
-            [tier.key for tier in TIERS],
-            [prices.get(tier.key, tier.price) for tier in TIERS],
-            [tier.durability for tier in TIERS],
             limit,
         )
-        return [(row["user_id"], row["net"]) for row in rows]
+        return [(row["user_id"], row["balance"]) for row in rows]
 
     async def ticks(self, limit: int) -> list[Tick]:
         rows = await self.pool.fetch("SELECT * FROM economy_ticks ORDER BY tick DESC LIMIT $1", limit)

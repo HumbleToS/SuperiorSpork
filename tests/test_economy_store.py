@@ -8,6 +8,10 @@ from conftest import requires_db
 from exts.utils.economy import EconomyError, EconomyStore, add_spork, yoink_fine
 from exts.utils.roulette import RouletteStore, outside_bet, pick_bet
 from exts.utils.tuning import (
+    BEG_RANGE,
+    BEG_SPORK,
+    DRAWER_SIZE,
+    HACK_MIN,
     MINE_RANGE,
     SECRET_INPUTS,
     SECRET_RECIPE,
@@ -169,6 +173,52 @@ async def test_umbleh_spork_blocks_yoinks_and_never_misses(store: EconomyStore) 
         await store.yoink(1, 2, PRICES, now(), Rigged(0.0))
     result = await store.yoink(2, 1, PRICES, now(), Rigged(0.999))
     assert result.success
+    hacked = await store.hack(2, now(), Rigged(0.999))
+    assert hacked.success
+
+
+async def test_search_pays_finds_busts_and_waits(store: EconomyStore) -> None:
+    result = await store.search(1, now(), Rigged(0.999))
+    assert not result.busted and result.found is None and result.balance == STARTING_BALANCE + result.amount
+    with pytest.raises(EconomyError, match="search_wait"):
+        await store.search(1, now(), Rigged(0.999))
+    await set_balance(store, 2, 100)
+    busted = await store.search(2, now(), Rigged(0.0))
+    assert busted.busted and busted.amount == 100 and busted.balance == 0
+    await set_balance(store, 3, 0)
+    found = await store.search(3, now(), Rigged(0.0))
+    assert not found.busted and found.found is not None
+    wallet = await store.wallet(3, now())
+    assert wallet is not None and len(wallet.sporks) == 2
+
+
+async def test_hack_pays_or_fines_and_needs_a_stake(store: EconomyStore) -> None:
+    await set_balance(store, 1, HACK_MIN - 1)
+    with pytest.raises(EconomyError, match="hack_poor"):
+        await store.hack(1, now(), Rigged(0.0))
+    await set_balance(store, 1, HACK_MIN)
+    traced = await store.hack(1, now(), Rigged(0.999))
+    assert not traced.success and traced.balance == HACK_MIN - traced.amount and traced.balance >= 0
+    with pytest.raises(EconomyError, match="hack_wait"):
+        await store.hack(1, now(), Rigged(0.0))
+    await set_balance(store, 2, HACK_MIN)
+    hacked = await store.hack(2, now(), Rigged(0.0))
+    assert hacked.success and hacked.balance == HACK_MIN + hacked.amount
+
+
+async def test_beg_gives_doge_nothing_or_a_spork(store: EconomyStore) -> None:
+    begged = await store.beg(1, now(), Rigged(0.999))
+    assert begged.amount >= BEG_RANGE[0] and begged.found is None
+    with pytest.raises(EconomyError, match="beg_wait"):
+        await store.beg(1, now(), Rigged(0.999))
+    given = await store.beg(2, now(), Rigged(0.0))
+    assert given.amount == 0 and given.found is not None and given.found.kind == STARTER_TIER
+    nothing = await store.beg(3, now(), Rigged(BEG_SPORK))
+    assert nothing.amount == 0 and nothing.found is None
+    await set_balance(store, 4, 0)
+    await give(store, 4, *[STARTER_TIER] * (DRAWER_SIZE - 1))
+    full = await store.beg(4, now(), Rigged(0.0))
+    assert full.found is None
 
 
 async def test_selling_spares_keeps_the_hand_the_forged_and_the_cursed(store: EconomyStore) -> None:
@@ -208,9 +258,10 @@ async def test_the_secret_forge(store: EconomyStore) -> None:
     assert not {spork.kind for spork in wallet.sporks} & set(SECRET_INPUTS)
 
 
-async def test_leaderboard_ranks_only_the_people_asked_about(store: EconomyStore) -> None:
+async def test_leaderboard_ranks_balances_of_the_people_asked_about(store: EconomyStore) -> None:
     await set_balance(store, 1, 10)
     await set_balance(store, 2, 999_999)
     await set_balance(store, 3, 500)
-    board = await store.leaderboard([1, 3], PRICES, 10)
-    assert [user_id for user_id, _ in board] == [3, 1]
+    await give(store, 1, "superior")
+    board = await store.leaderboard([1, 3], 10)
+    assert board == [(3, 500), (1, 10)]

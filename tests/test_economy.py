@@ -9,8 +9,12 @@ from exts.utils.economy import (
     Spork,
     Tick,
     Wallet,
+    beg_roll,
+    hack_roll,
     mine_amount,
     next_tick,
+    search_roll,
+    search_spots,
     spares,
     spork_value,
     step_prices,
@@ -19,16 +23,30 @@ from exts.utils.economy import (
     yoink_odds,
     yoink_take,
 )
-from exts.utils.flavor import MARKET_EVENTS, POOLS, REFUSALS, Flavor, refusal
+from exts.utils.flavor import (
+    LORE,
+    LORE_LOCKED,
+    LORE_SECRET,
+    MARKET_EVENTS,
+    POOLS,
+    REFUSALS,
+    SEARCH_SPOTS,
+    Flavor,
+    refusal,
+)
 from exts.utils.tuning import (
+    BEG_RANGE,
     CURSED_BY_KEY,
     DAILY_RANGE,
+    HACK_RANGE,
     HANDS_YIELD,
     JACKPOT_TIMES,
     MINE_RANGE,
     PRICE_BAND,
     RANKS,
     RECIPES,
+    SEARCH_CHOICES,
+    SEARCH_RANGE,
     SECRET_INPUTS,
     SECRET_RECIPE,
     TIER_BY_KEY,
@@ -141,6 +159,35 @@ def test_yoink_numbers() -> None:
         fine = yoink_fine(balance)
         assert min(balance, YOINK_FINE_RANGE[0]) <= fine <= YOINK_FINE_RANGE[1]
     assert yoink_odds(1, 10**12) == YOINK_ODDS[1] and yoink_odds(10**12, 1) == YOINK_ODDS[0]
+
+
+def test_search_hack_and_beg_numbers() -> None:
+    rng = random.Random(4)
+    for _ in range(500):
+        change, kind = search_roll(700, rng)
+        assert -700 <= change <= SEARCH_RANGE[1] and change != 0
+        assert kind is None or kind in TIER_BY_KEY or kind in CURSED_BY_KEY
+        assert search_roll(0, rng)[0] >= SEARCH_RANGE[0]
+        success, amount = hack_roll(2_000, False, rng)
+        if success:
+            assert HACK_RANGE[0] <= amount <= HACK_RANGE[1]
+        else:
+            assert 0 < amount <= 2_000
+        assert hack_roll(2_000, True, rng)[0]
+        begged, given = beg_roll(rng)
+        if given or not begged:
+            assert begged == 0
+        else:
+            assert BEG_RANGE[0] <= begged <= BEG_RANGE[1]
+    assert len(set(search_spots(rng))) == SEARCH_CHOICES
+
+
+def test_lore_covers_every_spork_and_fits_a_select() -> None:
+    assert {tier.key for tier in TIERS} | set(CURSED_BY_KEY) | {LORE_SECRET} <= set(LORE)
+    assert len(LORE) <= 25
+    assert all(re.fullmatch(r"[a-z]+", key) for key in (*LORE, *SEARCH_SPOTS))
+    texts = [text for entry in (*LORE.values(), LORE_LOCKED) for text in (entry.title, entry.text, entry.tag)]
+    assert not [text for text in texts if "—" in text or "–" in text]
 
 
 def test_spares_keep_the_hand_the_forged_and_the_cursed() -> None:

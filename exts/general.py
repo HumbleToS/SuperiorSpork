@@ -569,7 +569,7 @@ class General(commands.Cog, description="Server, user, and bot info"):
                 " Discord's own search index, kept up to date from those counts. The developer can see the counts,"
                 " along with server and member metadata, for support and debugging, and every such look is logged."
                 " If you play the economy, you get one wallet for every server: your Ð, sporks, streak and when you"
-                " last mined, yoinked or claimed, plus roulette bets for a week."
+                " last used each command, plus roulette bets for a week."
                 " Beyond that: per-server settings and prefixes."
             ),
             ui.TextDisplay(
